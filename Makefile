@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: MPL-2.0
-# Aura for NBT Manager. Targets:
+# Aura for NBT Manager: animated scenes drawn with OpenGL ES 2, with menus
+# and text in LVGL widgets (third_party/lvgl, a submodule). Targets:
 #   host              build/nbt-aura-host (Linux, X11)
-#   test              the Python tests (the host build started as NBT Manager
-#                     starts it, the package, the notices)
+#   test              the unit tests of the logic (unit-test), then the Python
+#                     tests (the host build started as NBT Manager starts it,
+#                     the package, the notices)
 #   test-asan         the launches under AddressSanitizer and UBSan
 #   check-static-init nothing of ours runs before main
 #   notice            legal/NOTICE.txt (notice-check: it is current)
-# For the head unit, with the NBT toolchain, in the form FORM names:
+# For the head unit, with the NBT toolchain, in three forms (FORM):
 #   module            build/nbt-aura.so, loaded into NBT Manager's nbt-runner
-#   guest             build/nbt-aura.guest, nbt-runner's child process: the
-#                     form GPL or LGPL code needs
+#   guest             build/nbt-aura.guest, nbt-runner's child process
 #   native            build/nbt-aura-native, a program of its own, without
 #                     the runner; native-check: its imports exist on the car
 #   vm-test           FORM's payload in the SDK's VM
@@ -19,8 +20,6 @@ SHELL := /bin/bash
 
 # The application's id, as in release/package.args.
 APP := aura
-# The form the package carries: module, guest or native (README, "The form").
-FORM ?= module
 
 BUILD_DIR ?= build
 OBJ_DIR := $(BUILD_DIR)/obj
@@ -32,6 +31,7 @@ APP_KEY ?=
 # $(BUILD_DIR)/sdk; the manager is only needed for packaging.
 NBT_SDK_DIR ?= ../sdk
 NBT_MGR_DIR ?= ../manager
+CC ?= gcc
 CXX ?= g++
 PYTHON ?= python3
 
@@ -44,23 +44,42 @@ ifeq ($(value nbt_stamp),)
 $(error $(NBT_SDK_ROOT) has no nbt-stamp.mk: update that SDK checkout)
 endif
 
-# --- Our sources. An upstream project goes in third_party/ as a submodule,
-# unmodified, compiled from its own source list with -w. ---
-APP_SRC := src/main.cpp
-APP_INC := $(NBT_SDK_INC) -Isrc
-APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti $(CXXFLAGS)
+# --- LVGL (MIT), unmodified: its own source list, without its demos and
+# examples. Its C++ sources (ThorVG) and assembly are for features left off
+# in src/lv_conf.h. One library per kind of build. ---
+LVGL_PATH := $(abspath third_party/lvgl)
+ifeq ($(wildcard $(LVGL_PATH)/lvgl.mk),)
+$(error no LVGL in $(LVGL_PATH): git submodule update --init)
+endif
+lvgl_saved_cflags := $(CFLAGS)
+lvgl_saved_cxxflags := $(CXXFLAGS)
+include $(LVGL_PATH)/lvgl.mk
+LVGL_SRC := $(sort $(filter $(LVGL_PATH)/src/%,$(CSRCS)))
+CFLAGS := $(lvgl_saved_cflags)
+CXXFLAGS := $(lvgl_saved_cxxflags)
+lvgl_objs = $(patsubst $(LVGL_PATH)/%.c,$(OBJ_DIR)/$(1)/lvgl/%.o,$(LVGL_SRC))
+LVGL_DEFS := -DLV_CONF_INCLUDE_SIMPLE -Isrc -I$(LVGL_PATH)
+
+# --- Our sources ---
+# The logic (no window, no LVGL, no SDK): what tests/unit_test.cpp links.
+LOGIC_SRC := src/audio_source.cpp src/bars.cpp src/bars_geometry.cpp src/navigator.cpp src/quality.cpp src/theme.cpp
+APP_SRC := $(LOGIC_SRC) src/display_gl.cpp src/scene_bars.cpp src/ui.cpp src/main.cpp
+APP_INC := $(NBT_SDK_INC) -Isrc -isystem $(LVGL_PATH) -DLV_CONF_INCLUDE_SIMPLE
+APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -Wdouble-promotion -fno-exceptions -fno-rtti $(CXXFLAGS)
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 objs = $(patsubst %.cpp,$(OBJ_DIR)/$(1)/%.o,$(2))
 
+# LVGL's own warnings are its business: -w.
 HOST_COMPILE = $(CXX) $(APP_INC) $(APP_CXXFLAGS)
 ASAN_COMPILE = $(HOST_COMPILE) $(ASAN_FLAGS)
+HOST_C_COMPILE = $(CC) -std=gnu99 -O2 -w $(LVGL_DEFS) $(CFLAGS)
 
 HOST_APP := $(BUILD_DIR)/nbt-$(APP)-host
 ASAN_APP := $(BUILD_DIR)/nbt-$(APP)-asan
 # The tests name the build they start in NBT_<APP>_APP.
 APP_ENV := NBT_$(shell echo $(APP) | tr a-z- A-Z_)_APP
 
-.PHONY: all host test test-asan check-static-init format module guest native native-check vm-test package \
+.PHONY: all host unit-test test test-asan check-static-init format module guest native native-check vm-test package \
 	notice notice-check clean
 
 all: host test
@@ -70,29 +89,47 @@ $(OBJ_DIR)/host/%.o: %.cpp $(call stamp,host)
 	@mkdir -p $(dir $@)
 	$(HOST_COMPILE) -MMD -MP -c $< -o $@
 
-$(HOST_APP): $(call objs,host,$(APP_SRC)) $(NBT_SDK_FRONT_HOST_LIBS)
+$(OBJ_DIR)/host/lvgl/%.o: $(LVGL_PATH)/%.c $(call stamp,host-c)
+	@mkdir -p $(dir $@)
+	@$(HOST_C_COMPILE) -MMD -MP -c $< -o $@
+
+$(BUILD_DIR)/liblvgl-host.a: $(call lvgl_objs,host)
+	@rm -f $@
+	@ar rcs $@ $^
+	@echo "liblvgl-host.a: $(words $^) objects"
+
+$(HOST_APP): $(call objs,host,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_HOST_LIBS)
 	$(CXX) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 host: $(HOST_APP)
 
-# --- Sanitizer build ---
+# --- Sanitizer build: ours under ASan and UBSan, with the host's LVGL ---
 $(OBJ_DIR)/asan/%.o: %.cpp $(call stamp,asan)
 	@mkdir -p $(dir $@)
 	$(ASAN_COMPILE) -MMD -MP -c $< -o $@
 
-$(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(NBT_SDK_FRONT_ASAN_LIBS)
+$(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_ASAN_LIBS)
 	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 # --- Tests ---
-test: host
+# The logic alone, under ASan and UBSan: no window, no LVGL, no SDK.
+UNIT_TEST := $(BUILD_DIR)/aura-unit-test
+$(UNIT_TEST): tests/unit_test.cpp $(LOGIC_SRC) $(wildcard src/*.hpp)
+	@mkdir -p $(dir $@)
+	$(CXX) -Isrc $(APP_CXXFLAGS) $(ASAN_FLAGS) tests/unit_test.cpp $(LOGIC_SRC) -o $@
+
+unit-test: $(UNIT_TEST)
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(UNIT_TEST)
+
+test: host unit-test
 	$(APP_ENV)=$(abspath $(HOST_APP)) NBT_MGR_DIR=$(abspath $(NBT_MGR_DIR)) NBT_SDK_DIR=$(NBT_SDK_ROOT) \
-		NBT_APP_FORM=$(FORM) $(PYTHON) -m unittest discover -s tests -v
+		$(PYTHON) -m unittest discover -s tests -v
 
 test-asan: $(ASAN_APP)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 		$(APP_ENV)=$(abspath $(ASAN_APP)) $(PYTHON) -m unittest discover -s tests -v -k Launch
 
-# Our objects only: upstream's static constructors are its business.
+# Our objects only: LVGL has no C++.
 check-static-init: $(call objs,host,$(APP_SRC))
 	@set -e; \
 	for obj in $^; do \
@@ -105,32 +142,49 @@ check-static-init: $(call objs,host,$(APP_SRC))
 	+@$(NBT_SDK_MAKE) check-static-init
 
 format:
-	clang-format -i src/*.cpp
+	clang-format -i src/*.cpp src/*.hpp tests/*.cpp
 
-# --- The head unit: built with the NBT toolchain ("make -C ../sdk toolchain"
-# once; sdk/docs/native-apps.md). ---
+# --- The head unit: built with the NBT toolchain ("make toolchain" in the
+# SDK once; its docs/native-apps.md). ---
+# The form the package carries. An application keeps one and drops the rest:
+#   module  loaded into NBT Manager's nbt-runner; not for GPL or LGPL code
+#   guest   nbt-runner's child process; the only form for GPL or LGPL code
+#   native  an ordinary program of the head unit's system, linking the car's
+#           own libraries, started by NBT Manager without the runner
+FORM ?= module
 
-# With the runner: the same objects link as a module, loaded into NBT
-# Manager's nbt-runner, or as a guest, the runner's child process.
+# With the runner: the same objects link as a module or as a guest.
 MOD_APP := $(BUILD_DIR)/nbt-$(APP).so
 GUEST_APP := $(BUILD_DIR)/nbt-$(APP).guest
-# The SPDX licence of every linked object, upstream's and ours ("LicenseRef-X
-# AND MPL-2.0"): the link checks it, and refuses GPL or LGPL code in a module.
-APP_LICENSE := MPL-2.0
-MOD_COMPILE = $(NBT_MOD_CXX) $(NBT_MOD_CXXFLAGS) -O2 -std=c++11 -Wall -Wextra -Werror -fno-exceptions \
-	-fno-rtti $(APP_INC)
+# The SPDX licence of every linked object: ours, LVGL's (MIT) and its
+# built-in Montserrat fonts' (OFL-1.1).
+APP_LICENSE := MPL-2.0 AND MIT AND OFL-1.1
+MOD_COMPILE = $(NBT_MOD_CXX) $(NBT_MOD_CXXFLAGS) -O2 -std=c++11 -Wall -Wextra -Werror -Wdouble-promotion \
+	-fno-exceptions -fno-rtti $(APP_INC)
+MOD_C_COMPILE = $(NBT_MOD_CC) $(NBT_MOD_CFLAGS) -std=gnu99 -O2 -w $(LVGL_DEFS)
 
 $(OBJ_DIR)/mod/%.o: %.cpp $(call stamp,mod) | nbt-sdk-mod
 	@mkdir -p $(dir $@)
 	$(MOD_COMPILE) -MMD -MP -c $< -o $@
 
-MOD_OBJ := $(call objs,mod,$(APP_SRC))
+$(OBJ_DIR)/mod/lvgl/%.o: $(LVGL_PATH)/%.c $(call stamp,mod-c) | nbt-sdk-mod
+	@mkdir -p $(dir $@)
+	@$(MOD_C_COMPILE) -MMD -MP -c $< -o $@
+
+$(BUILD_DIR)/liblvgl-mod.a: $(call lvgl_objs,mod)
+	@rm -f $@
+	@$(NBT_MOD_AR) rcs $@ $^
+	@echo "liblvgl-mod.a: $(words $^) objects"
+
+MOD_OBJ := $(call objs,mod,$(APP_SRC)) $(BUILD_DIR)/liblvgl-mod.a
 
 $(MOD_APP): $(MOD_OBJ) $(NBT_SDK_MOD_DEPS)
 	$(call nbt_module_link,$@,$(MOD_OBJ),$(APP_LICENSE))
+	@size=$$(stat -c %s $@); echo "$@: $$((size / 1024)) KiB ($$size bytes; a package holds 64 MiB)"
 
 $(GUEST_APP): $(MOD_OBJ) $(NBT_SDK_MOD_DEPS)
 	$(call nbt_guest_link,$@,$(MOD_OBJ),$(APP_LICENSE))
+	@size=$$(stat -c %s $@); echo "$@: $$((size / 1024)) KiB ($$size bytes; a package holds 64 MiB)"
 
 module: $(MOD_APP)
 guest: $(GUEST_APP)
@@ -140,16 +194,27 @@ guest: $(GUEST_APP)
 # when it starts.
 NATIVE_APP := $(BUILD_DIR)/nbt-$(APP)-native
 NATIVE_COMPILE = $(NBT_QNX_CXX) $(NBT_QNX_CXXFLAGS) $(NBT_QNX_SDK_INC) $(APP_INC) $(APP_CXXFLAGS)
+NATIVE_C_COMPILE = $(NBT_QNX_CC) $(NBT_QNX_CFLAGS) -std=gnu99 -O2 -w $(LVGL_DEFS)
 
 $(OBJ_DIR)/native/%.o: %.cpp $(call stamp,native)
 	@mkdir -p $(dir $@)
 	$(NATIVE_COMPILE) -MMD -MP -c $< -o $@
 
-$(NATIVE_APP)-unstripped: $(call objs,native,$(APP_SRC)) $(NBT_SDK_FRONT_QNX_LIBS)
+$(OBJ_DIR)/native/lvgl/%.o: $(LVGL_PATH)/%.c $(call stamp,native-c)
+	@mkdir -p $(dir $@)
+	@$(NATIVE_C_COMPILE) -MMD -MP -c $< -o $@
+
+$(BUILD_DIR)/liblvgl-native.a: $(call lvgl_objs,native)
+	@rm -f $@
+	@$(NBT_LLVM_BIN)/llvm-ar rcs $@ $^
+	@echo "liblvgl-native.a: $(words $^) objects"
+
+$(NATIVE_APP)-unstripped: $(call objs,native,$(APP_SRC)) $(BUILD_DIR)/liblvgl-native.a $(NBT_SDK_FRONT_QNX_LIBS)
 	$(call nbt_qnx_link,$@,$(filter %.o %.a,$^),$(NBT_SDK_QNX_LDLIBS))
 
 $(NATIVE_APP): $(NATIVE_APP)-unstripped
 	$(NBT_LLVM_BIN)/llvm-strip -o $@ $<
+	@size=$$(stat -c %s $@); echo "$@: $$((size / 1024)) KiB ($$size bytes; a package holds 64 MiB)"
 
 native: $(NATIVE_APP)
 
@@ -174,9 +239,9 @@ $(error FORM is module, guest or native, not "$(FORM)")
 endif
 
 # --- The payload in the SDK's VM under QEMU (no GPU, no sound;
-# sdk/docs/native-apps.md for what it needs): the health check, and with the
-# runner (which fakes both) a user launch that must draw frames and stop
-# cleanly. ---
+# sdk/docs/native-apps.md for what it needs): the health check, which builds
+# the screen and draws a frame off screen, and with the runner (which fakes
+# both) a user launch that must draw frames and stop cleanly. ---
 ifeq ($(FORM),native)
 VM_DIR := $(BUILD_DIR)/vm
 vm-test: $(NATIVE_APP)
@@ -216,8 +281,8 @@ package: $(PACKAGE_INPUT)
 		--output $(PACKAGE) \
 		$(PACKAGE_INPUT)
 
-# legal/NOTICE.txt (tools/make_notice.py): again when a dependency, the SDK
-# or the toolchain changes; `make test` fails until then.
+# legal/NOTICE.txt (tools/make_notice.py, with LVGL's notices): again when a
+# dependency, the SDK or the toolchain changes; `make test` fails until then.
 notice:
 	NBT_SDK_DIR=$(NBT_SDK_ROOT) NBT_TOOLCHAIN=$(NBT_TOOLCHAIN) $(PYTHON) tools/make_notice.py
 
@@ -232,5 +297,8 @@ DEPS := $(shell find $(OBJ_DIR) -name '*.d' 2>/dev/null)
 
 $(call nbt_stamp,$(call stamp,host),$(HOST_COMPILE),$(CXX))
 $(call nbt_stamp,$(call stamp,asan),$(ASAN_COMPILE),$(CXX))
+$(call nbt_stamp,$(call stamp,host-c),$(HOST_C_COMPILE),$(CC))
 $(call nbt_stamp,$(call stamp,mod),$(MOD_COMPILE),,$(NBT_TOOLCHAIN)/VERSION)
+$(call nbt_stamp,$(call stamp,mod-c),$(MOD_C_COMPILE),,$(NBT_TOOLCHAIN)/VERSION)
 $(call nbt_stamp,$(call stamp,native),$(NATIVE_COMPILE),,$(NBT_TOOLCHAIN)/VERSION)
+$(call nbt_stamp,$(call stamp,native-c),$(NATIVE_C_COMPILE),,$(NBT_TOOLCHAIN)/VERSION)

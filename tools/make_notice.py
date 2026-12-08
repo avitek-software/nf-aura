@@ -40,6 +40,18 @@ def toolchain() -> Path:
     return SDK / "toolchain" / f"nbt-toolchain-{version.group(1)}"
 
 
+def lvgl_parts(lvgl: Path):
+    """LVGL and what its built-in Montserrat fonts carry."""
+    fonts = lvgl / "scripts/generators/built_in_font/font_license"
+    return [
+        "LVGL, the widgets and their software renderer (third_party/lvgl)\nhttps://github.com/lvgl/lvgl\n\n"
+        + (lvgl / "LICENCE.txt").read_text(),
+        "Montserrat Medium, LVGL's built-in text fonts\n\n" + (fonts / "Montserrat/OFL.txt").read_text(),
+        "Font Awesome, the symbols in LVGL's built-in fonts\n\n"
+        + (fonts / "FontAwesome5/LICENSE.txt").read_text(),
+    ]
+
+
 def main():
     runtime = toolchain() / "share/licenses/picolibc"
     if not runtime.is_dir():
@@ -51,6 +63,7 @@ def main():
         "Head-unit risk and disclaimer\n\n" + (ROOT / "DISCLAIMER.md").read_text().split("\n", 2)[2],
         "MPL-2.0: this application and the NBT App SDK (https://github.com/NBTFoundry/sdk)\n\n"
         + (ROOT / "LICENSES/MPL-2.0.txt").read_text(),
+        *lvgl_parts(ROOT / "third_party/lvgl"),
         sdk_notices,
         "picolibc, the C library of the NBT toolchain's runtime, linked statically "
         "(https://github.com/picolibc/picolibc)\n\n"

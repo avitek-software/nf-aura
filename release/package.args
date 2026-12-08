@@ -17,12 +17,16 @@ show,controller,runner
 status,live-settings
 # Settings: key|Label|default|choices, at most 12.
 --setting
+frame_rate|Frame rate|30|30,60
+--setting
+show_fps|Show FPS|off|off,on
+--setting
 debug_log|Debug log|off|off,on
 # What the phone app shows before an install.
 --property
-Licence|MPL-2.0
+Licence|MPL-2.0; LVGL MIT; fonts OFL-1.1
 --text
-Aura for NBT Manager.
+Aura: calm animated scenes for the screen. The first one is a spectrum of bars.
 --text=
 --text
 Source, licences and notices: https://github.com/avitek-software/nf-aura

@@ -23,11 +23,33 @@ MGR_DIR = Path(os.environ.get("NBT_MGR_DIR", ROOT.parent / "manager"))
 SDK_DIR = Path(os.environ.get("NBT_SDK_DIR", ROOT.parent / "sdk"))
 FORM = os.environ.get("NBT_APP_FORM", "module")  # the Makefile's FORM
 
-BACK = 1 << 2  # the SDK's nbt/controller_wire.h
+PUSH, BACK = 1 << 0, 1 << 2  # the SDK's nbt/controller_wire.h
 
 
 def controller_state(sequence, keys=0, rotation=0):
     return struct.pack("<BBBBIIi", 0x43, 1, 1, 0, sequence, keys, rotation)
+
+
+class Knob:
+    """The iDrive controller as the driver uses it: a state per datagram, its
+    sequence counted and its rotation summed, as the wire has them."""
+
+    def __init__(self, sock):
+        self.sock, self.sequence, self.rotation = sock, 0, 0
+        self.send()  # keys count once all were seen up
+
+    def send(self, keys=0):
+        self.sequence += 1
+        self.sock.send(controller_state(self.sequence, keys, self.rotation))
+
+    def turn(self, detents):
+        self.rotation += detents
+        self.send()
+
+    def tap(self, key):
+        self.send(key)
+        time.sleep(0.1)
+        self.send()
 
 
 def xvfb():
@@ -125,7 +147,7 @@ class UserLaunchTest(unittest.TestCase):
         self.x.wait(timeout=5)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def start(self, **settings):
+    def start(self, theme=None, **settings):
         env = {
             "NBT_LAUNCH": "user", "DISPLAY": self.display, "LIBGL_ALWAYS_SOFTWARE": "1",
             "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.tmp),
@@ -133,6 +155,8 @@ class UserLaunchTest(unittest.TestCase):
             "NBT_CONTROLLER_FD": str(self.controller_app.fileno()),
         }
         env.update({"NBT_SETTING_" + k.upper(): v for k, v in settings.items()})
+        if theme:
+            env["NBT_THEME"] = theme
         app = App(env, pass_fds=(self.controller_app.fileno(),))
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         app.wait(r"ready, 1280x480, caps show,controller")
@@ -142,6 +166,54 @@ class UserLaunchTest(unittest.TestCase):
         app = self.start(debug_log="on")
         time.sleep(0.5)
         self.assertIsNone(app.proc.poll())
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_the_welcome_gives_way_to_the_list_by_itself(self):
+        app = self.start()
+        app.wait(r"screen: welcome")
+        app.wait(r"screen: list", timeout=6)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_the_knob_goes_through_the_list_into_the_scene_and_back(self):
+        app = self.start()
+        app.wait(r"screen: welcome")
+        knob = Knob(self.controller)
+        knob.turn(1)  # any input ends the welcome, and chooses nothing yet
+        app.wait(r"screen: list", timeout=3)
+        knob.turn(1)
+        knob.tap(PUSH)  # the second card is listed, not made
+        app.wait(r"Fireplace: not made yet", timeout=3)
+        knob.turn(-1)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Spectrum", timeout=3)
+        time.sleep(0.5)  # frames of the scene are drawn
+        self.assertIsNone(app.proc.poll(), app.seen[-20:])
+        knob.tap(BACK)
+        app.wait(r"screen: list", timeout=3)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_a_push_in_the_scene_asks_for_the_microphone_that_is_not_there_yet(self):
+        app = self.start()
+        knob = Knob(self.controller)
+        knob.tap(PUSH)
+        app.wait(r"screen: list", timeout=3)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Spectrum", timeout=3)
+        knob.tap(PUSH)  # with the panel shown, the push is on the microphone
+        app.wait(r"microphone: asked on, unavailable", timeout=3)
+        knob.tap(PUSH)
+        app.wait(r"microphone: asked off, unavailable", timeout=3)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_the_theme_and_the_frame_rate_come_from_the_car_and_the_settings(self):
+        app = self.start()
+        app.wait(r"theme bmw, 33 ms a frame, microphone unavailable")
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        app = self.start(theme="mini", frame_rate="60")
+        app.wait(r"theme mini, 16 ms a frame")
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        app = self.start(theme="no-such-make", frame_rate="1000")
+        app.wait(r"theme bmw, 33 ms a frame")
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_a_long_back_hold_quits(self):

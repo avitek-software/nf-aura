@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: MPL-2.0
+/* LVGL's display on the SDK's OpenGL ES 2 window, after NBTFoundry's LVGL
+ * example: LVGL draws in software into a full-panel 32-bit buffer with alpha
+ * (direct mode: only what changed is redrawn), the changed areas go to a
+ * texture, and the texture is blended as one quad over what the scene drew.
+ * Without a window (the health check) only the buffer is drawn. */
+#ifndef AURA_DISPLAY_GL_HPP
+#define AURA_DISPLAY_GL_HPP
+
+#include <stddef.h>
+#include <stdint.h>
+
+namespace aura {
+
+class DisplayGl {
+ public:
+  DisplayGl();
+  ~DisplayGl();
+  /* Creates LVGL's display, `width` x `height`; with `gl`, also the texture
+   * and shader (the window's context must be current). After lv_init(). */
+  bool init(int width, int height, bool gl);
+  /* True once per frame LVGL drew (the caller then shows a frame). */
+  bool take_frame();
+  /* Blends the texture over the viewport `vw` x `vh`; blending is off again
+   * afterwards. */
+  void draw(int vw, int vh);
+  /* Before lv_deinit(). */
+  void shutdown();
+
+  /* For LVGL's flush callback. */
+  void flushed(int x1, int y1, int x2, int y2, bool last);
+
+ private:
+  DisplayGl(const DisplayGl&);
+  DisplayGl& operator=(const DisplayGl&);
+
+  int width_, height_, stride_;
+  uint8_t* buffer_;
+  uint8_t* scratch_;
+  bool gl_, frame_;
+  unsigned texture_, program_, vbo_;
+  int a_pos_, a_uv_, u_tex_;
+  void* display_; /* lv_display_t */
+};
+
+}  // namespace aura
+
+#endif /* AURA_DISPLAY_GL_HPP */

@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: MPL-2.0
+/* Aura's panels, in LVGL widgets over the scene: the welcome, the horizontal
+ * list of scenes, a scene's panel with the microphone. They show a UiState
+ * and take no input of their own: navigator.hpp decides, this draws. */
+#ifndef AURA_UI_HPP
+#define AURA_UI_HPP
+
+#include "audio_source.hpp"
+#include "navigator.hpp"
+#include "theme.hpp"
+
+namespace aura {
+
+struct UiState {
+  Navigator::Screen screen;
+  int selected;
+  bool panel; /* a scene's panel is shown */
+  AudioSource::MicState mic;
+  bool show_fps;
+  unsigned fps;
+};
+
+/* LVGL's warnings and errors in the application's log; before lv_init(). */
+void install_lvgl_log();
+
+class Ui {
+ public:
+  Ui();
+  /* Builds the panels on LVGL's display (display_gl.hpp), `width` x `height`. */
+  bool init(int width, int height, const Theme& theme);
+  /* Redraws only what differs from the state last shown. */
+  void show(const UiState& state);
+
+ private:
+  Ui(const Ui&);
+  Ui& operator=(const Ui&);
+
+  void style_card(int scene, bool selected);
+
+  const Theme* theme_;
+  bool shown_once_;
+  UiState shown_;
+  void* welcome_; /* lv_obj_t, as all below */
+  void* list_;
+  void* cards_[kSceneCount];
+  void* panel_;
+  void* panel_title_;
+  void* mic_;
+  void* fps_;
+};
+
+}  // namespace aura
+
+#endif /* AURA_UI_HPP */

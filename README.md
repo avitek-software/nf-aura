@@ -10,8 +10,30 @@
 
 > **Warning: installing or modifying this software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided AS IS; use at your own risk, subject to applicable law.** [Read the risk and liability disclaimer](DISCLAIMER.md).
 
-An application for the iDrive screen on the [NBT App SDK](https://github.com/NBTFoundry/sdk),
-installed and launched through [NBT Manager](https://github.com/NBTFoundry/manager).
+Calm animated scenes for the iDrive screen, made for relaxing and for the
+passengers, on the [NBT App SDK](https://github.com/NBTFoundry/sdk), installed
+and launched through [NBT Manager](https://github.com/NBTFoundry/manager).
+
+It opens on a welcome, then a list of scenes side by side. The first scene is
+**Spectrum**, bars that move like a spectrum analyser's; Fireplace and
+Waterfall are listed and not made yet.
+
+Spectrum follows a generated, music-like signal for now: the SDK gives the
+car's microphone to native programs only, and Aura is a module. The scene's
+panel already has the microphone's place; when the SDK supports it, a push
+there will switch between the microphone and the generated signal.
+
+## Controls
+
+| | iDrive controller | Desktop build |
+| --- | --- | --- |
+| Choose a scene | turn, or tilt | arrows |
+| Open the scene; in a scene, show its panel, then switch the microphone | push | Return |
+| Back to the list | BACK | Backspace |
+| Quit | BACK, held | Escape |
+
+Settings (NBT Manager, OPTION on Aura): **Frame rate** 30 or 60 a second,
+**Show FPS**, **Debug log**. The colours follow the car's make.
 
 **Supported head units:** BMW NBT Evo (iDrive 6).
 
@@ -19,6 +41,8 @@ Not affiliated with or endorsed by BMW AG. BMW, iDrive and NBT are trademarks
 of BMW AG.
 
 ## Build
+
+LVGL is a submodule: `git submodule update --init` after cloning.
 
 Coding agents: [AGENTS.md](AGENTS.md).
 

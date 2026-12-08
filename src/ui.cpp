@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "ui.hpp"
+
+#include <string.h>
+
+#include "lvgl.h"
+#include "nbt/app/log.hpp"
+
+namespace aura {
+namespace {
+
+lv_obj_t* obj(void* p) {
+  return static_cast<lv_obj_t*>(p);
+}
+
+void log_print(lv_log_level_t level, const char* text) {
+  (void)level;
+  const size_t length = strcspn(text, "\n");
+  nbt::app::log_info("lvgl: %.*s", static_cast<int>(length), text);
+}
+
+/* A plain box: no background, border, padding or scrolling of its own. */
+lv_obj_t* box(lv_obj_t* parent, int width, int height) {
+  lv_obj_t* o = lv_obj_create(parent);
+  if (!o) return NULL;
+  lv_obj_remove_style_all(o);
+  lv_obj_set_size(o, width, height);
+  lv_obj_set_scrollable(o, false);
+  return o;
+}
+
+lv_obj_t* text(lv_obj_t* parent, const char* string, const lv_font_t* font, uint32_t colour) {
+  lv_obj_t* label = lv_label_create(parent);
+  if (!label) return NULL;
+  lv_label_set_text(label, string);
+  lv_obj_set_style_text_font(label, font, 0);
+  lv_obj_set_style_text_color(label, lv_color_hex(colour), 0);
+  return label;
+}
+
+const char* scene_symbol(int scene) {
+  switch (scene) {
+    case kSceneSpectrum:
+      return LV_SYMBOL_AUDIO;
+    case kSceneFireplace:
+      return LV_SYMBOL_CHARGE;
+    default:
+      return LV_SYMBOL_TINT;
+  }
+}
+
+const char* mic_text(AudioSource::MicState state) {
+  switch (state) {
+    case AudioSource::kMicOn:
+      return LV_SYMBOL_AUDIO "  Microphone";
+    case AudioSource::kMicOff:
+      return LV_SYMBOL_MUTE "  Microphone off: demo signal";
+    default:
+      return LV_SYMBOL_MUTE "  Demo signal: no microphone yet";
+  }
+}
+
+}  // namespace
+
+void install_lvgl_log() {
+  lv_log_register_print_cb(&log_print);
+}
+
+Ui::Ui()
+    : theme_(NULL),
+      shown_once_(false),
+      welcome_(NULL),
+      list_(NULL),
+      panel_(NULL),
+      panel_title_(NULL),
+      mic_(NULL),
+      fps_(NULL) {
+  memset(&shown_, 0, sizeof(shown_));
+  for (int i = 0; i < kSceneCount; ++i) cards_[i] = NULL;
+}
+
+bool Ui::init(int width, int height, const Theme& theme) {
+  theme_ = &theme;
+  const int margin = height / 12;
+  lv_obj_t* screen = lv_screen_active();
+  /* The scene, or the background the frame was cleared to, shows through. */
+  lv_obj_set_style_bg_opa(screen, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, 0);
+  lv_obj_set_scrollable(screen, false);
+
+  /* --- The welcome: the name, a line in the car's colour, a word. --- */
+  lv_obj_t* welcome = box(screen, width, height);
+  if (!welcome) return false;
+  welcome_ = welcome;
+  lv_obj_t* name = text(welcome, "AURA", &lv_font_montserrat_48, theme.text);
+  lv_obj_t* line = box(welcome, width / 8, 4);
+  lv_obj_t* word = text(welcome, "Sit back. Enjoy the ride.", &lv_font_montserrat_20, theme.dim);
+  if (!name || !line || !word) return false;
+  lv_obj_set_style_text_letter_space(name, 18, 0);
+  lv_obj_align(name, LV_ALIGN_CENTER, 9, -height / 10);
+  lv_obj_set_style_bg_color(line, lv_color_hex(theme.accent), 0);
+  lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+  lv_obj_align(line, LV_ALIGN_CENTER, 0, height / 40);
+  lv_obj_align(word, LV_ALIGN_CENTER, 0, height / 8);
+
+  /* --- The list: one card per scene, side by side. --- */
+  lv_obj_t* list = box(screen, width, height);
+  if (!list) return false;
+  list_ = list;
+  lv_obj_t* heading = text(list, "Scenes", &lv_font_montserrat_28, theme.text);
+  lv_obj_t* hint = text(list, "Turn: choose      Push: open      BACK: back, hold to quit",
+                        &lv_font_montserrat_20, theme.dim);
+  lv_obj_t* row = box(list, width - 2 * margin, height * 6 / 10);
+  if (!heading || !hint || !row) return false;
+  lv_obj_align(heading, LV_ALIGN_TOP_LEFT, margin, margin);
+  lv_obj_align(hint, LV_ALIGN_BOTTOM_LEFT, margin, -margin * 3 / 4);
+  lv_obj_align(row, LV_ALIGN_CENTER, 0, height / 40);
+  lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(row, margin / 2, 0);
+  for (int i = 0; i < kSceneCount; ++i) {
+    lv_obj_t* card = box(row, width / 4, height / 2);
+    if (!card) return false;
+    cards_[i] = card;
+    lv_obj_set_style_radius(card, 6, 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_side(card, LV_BORDER_SIDE_BOTTOM, 0);
+    const SceneInfo& info = scene_info(i);
+    const uint32_t ink = info.available ? theme.text : theme.dim;
+    lv_obj_t* symbol = text(card, scene_symbol(i), &lv_font_montserrat_48, ink);
+    lv_obj_t* title = text(card, info.name, &lv_font_montserrat_28, ink);
+    if (!symbol || !title) return false;
+    lv_obj_align(symbol, LV_ALIGN_CENTER, 0, -height / 12);
+    lv_obj_align(title, LV_ALIGN_CENTER, 0, height / 14);
+    if (!info.available) {
+      lv_obj_t* soon = text(card, "Soon", &lv_font_montserrat_20, theme.dim);
+      if (!soon) return false;
+      lv_obj_align(soon, LV_ALIGN_CENTER, 0, height / 6);
+    }
+    style_card(i, i == 0);
+  }
+
+  /* --- A scene's panel: its name and the microphone, on a dark strip so
+   * they read over a bright scene. --- */
+  lv_obj_t* panel = box(screen, width, margin * 2);
+  if (!panel) return false;
+  panel_ = panel;
+  lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, 0);
+  lv_obj_set_style_bg_color(panel, lv_color_hex(theme.background), 0);
+  lv_obj_set_style_bg_opa(panel, LV_OPA_70, 0);
+  lv_obj_t* panel_title = text(panel, "", &lv_font_montserrat_28, theme.text);
+  lv_obj_t* mic = text(panel, "", &lv_font_montserrat_20, theme.text);
+  if (!panel_title || !mic) return false;
+  panel_title_ = panel_title;
+  mic_ = mic;
+  lv_obj_align(panel_title, LV_ALIGN_LEFT_MID, margin, 0);
+  lv_obj_align(mic, LV_ALIGN_RIGHT_MID, -margin, 0);
+
+  lv_obj_t* fps = text(screen, "", &lv_font_montserrat_20, theme.dim);
+  if (!fps) return false;
+  fps_ = fps;
+  lv_obj_align(fps, LV_ALIGN_BOTTOM_RIGHT, -margin, -margin * 3 / 4);
+  return true;
+}
+
+void Ui::style_card(int scene, bool selected) {
+  lv_obj_t* card = obj(cards_[scene]);
+  /* The chosen card: lit, with the car's colour under it, as iDrive's own
+   * tiles are. */
+  lv_obj_set_style_bg_color(card, lv_color_hex(selected ? theme_->accent_deep : theme_->card), 0);
+  lv_obj_set_style_border_width(card, selected ? 5 : 0, 0);
+  lv_obj_set_style_border_color(card, lv_color_hex(theme_->accent), 0);
+}
+
+void Ui::show(const UiState& state) {
+  const bool first = !shown_once_;
+  if (first || state.screen != shown_.screen) {
+    lv_obj_set_hidden(obj(welcome_), state.screen != Navigator::kWelcome);
+    lv_obj_set_hidden(obj(list_), state.screen != Navigator::kList);
+  }
+  if (first || state.selected != shown_.selected) {
+    for (int i = 0; i < kSceneCount; ++i) style_card(i, i == state.selected);
+    lv_label_set_text(obj(panel_title_), scene_info(state.selected).name);
+  }
+  const bool panel = state.screen == Navigator::kScene && state.panel;
+  if (first || panel != (shown_.screen == Navigator::kScene && shown_.panel)) {
+    lv_obj_set_hidden(obj(panel_), !panel);
+  }
+  if (first || state.mic != shown_.mic) {
+    lv_label_set_text(obj(mic_), mic_text(state.mic));
+  }
+  if (first || state.show_fps != shown_.show_fps || state.fps != shown_.fps) {
+    lv_obj_set_hidden(obj(fps_), !state.show_fps);
+    if (state.show_fps) lv_label_set_text_fmt(obj(fps_), "%u fps", state.fps);
+  }
+  shown_ = state;
+  shown_once_ = true;
+}
+
+}  // namespace aura
