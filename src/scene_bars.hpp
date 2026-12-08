@@ -14,8 +14,8 @@ class SceneBars {
   ~SceneBars();
   /* The shader and the buffer; the window's context must be current. */
   bool init();
-  /* Draws over what the caller cleared. Blending is off again afterwards. */
-  void draw(const Bars& bars, const Theme& theme, bool reflections);
+  /* Draws over what the caller drew behind (the backdrop). Blending is off again afterwards. */
+  void draw(const Bars& bars, bool reflections);
   void shutdown();
 
  private:

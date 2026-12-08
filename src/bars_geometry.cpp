@@ -18,11 +18,10 @@ struct Rgb {
   float r, g, b;
 };
 
-Rgb rgb(uint32_t colour) {
-  const Rgb c = {static_cast<float>((colour >> 16) & 0xff),
-                 static_cast<float>((colour >> 8) & 0xff), static_cast<float>(colour & 0xff)};
-  return c;
-}
+/* A bar's foot, its top when low, the pale blue a tall bar's top goes
+ * towards, the peak marks, and the reflections. */
+const Rgb kFoot = {18.0f, 44.0f, 92.0f}, kTone = {77.0f, 140.0f, 255.0f};
+const Rgb kPale = {186.0f, 222.0f, 255.0f}, kMark = {219.0f, 234.0f, 254.0f};
 
 Rgb mix(const Rgb& a, const Rgb& b, float t) {
   const Rgb c = {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t};
@@ -53,8 +52,7 @@ BarVertex* quad(BarVertex* out, float x0, float y0, float x1, float y1, const Rg
 
 }  // namespace
 
-BarGeometry build_bars(const Bars& bars, const Theme& theme, bool reflections, BarVertex* out) {
-  const Rgb accent = rgb(theme.accent), deep = rgb(theme.accent_deep), text = rgb(theme.text);
+BarGeometry build_bars(const Bars& bars, bool reflections, BarVertex* out) {
   const float slot = (kRight - kLeft) / static_cast<float>(kBands);
   const float inset = slot * (1.0f - kBarShare) * 0.5f;
   BarVertex* v = out;
@@ -62,14 +60,14 @@ BarGeometry build_bars(const Bars& bars, const Theme& theme, bool reflections, B
   for (int i = 0; i < kBands; ++i) {
     const float x0 = kLeft + slot * static_cast<float>(i) + inset, x1 = x0 + slot * kBarShare;
     const float h = bars.height(i);
-    /* Deep at the foot; the taller the bar, the brighter its top. */
-    v = quad(v, x0, kBase, x1, kBase + h * kFullHeight, deep, 255, mix(accent, text, 0.35f * h),
+    /* Deep at the foot; the taller the bar, the paler its top. */
+    v = quad(v, x0, kBase, x1, kBase + h * kFullHeight, kFoot, 255, mix(kTone, kPale, 0.5f * h),
              255);
   }
   for (int i = 0; i < kBands; ++i) {
     const float x0 = kLeft + slot * static_cast<float>(i) + inset, x1 = x0 + slot * kBarShare;
     const float y = kBase + bars.peak(i) * kFullHeight + kPeakGap;
-    v = quad(v, x0, y, x1, y + kPeakThick, text, 255, text, 255);
+    v = quad(v, x0, y, x1, y + kPeakThick, kMark, 255, kMark, 255);
   }
   BarGeometry g = {static_cast<size_t>(v - out), 0};
   if (!reflections) return g;
@@ -77,7 +75,7 @@ BarGeometry build_bars(const Bars& bars, const Theme& theme, bool reflections, B
   for (int i = 0; i < kBands; ++i) {
     const float x0 = kLeft + slot * static_cast<float>(i) + inset, x1 = x0 + slot * kBarShare;
     const float top = kBase - kMirrorGap;
-    v = quad(v, x0, top - bars.height(i) * kFullHeight * kMirrorShare, x1, top, accent, 0, accent,
+    v = quad(v, x0, top - bars.height(i) * kFullHeight * kMirrorShare, x1, top, kTone, 0, kTone,
              kMirrorAlpha);
   }
   g.reflection = static_cast<size_t>(v - out) - g.opaque;

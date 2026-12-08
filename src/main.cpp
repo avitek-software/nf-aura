@@ -316,8 +316,9 @@ int main(int argc, char** argv) {
       const uint64_t drawing = aura::FrameTiming::now_us();
       glViewport(0, 0, width, height);
       clear_to(theme.background);
-      if (nav.screen() == aura::Navigator::kList) backdrop.draw();
-      if (in_scene) spectrum.draw(bars, theme, quality.level() == aura::Quality::kFull);
+      /* The list and the scenes stand on the same backdrop; the welcome is dark. */
+      if (nav.screen() != aura::Navigator::kWelcome) backdrop.draw();
+      if (in_scene) spectrum.draw(bars, quality.level() == aura::Quality::kFull);
       display.draw(width, height);
       const uint64_t drawn = aura::FrameTiming::now_us();
       video.swap();

@@ -94,9 +94,9 @@ bool SceneBars::init() {
   return true;
 }
 
-void SceneBars::draw(const Bars& bars, const Theme& theme, bool reflections) {
+void SceneBars::draw(const Bars& bars, bool reflections) {
   if (!program_ || !vbo_) return;
-  const BarGeometry g = build_bars(bars, theme, reflections, vertices_);
+  const BarGeometry g = build_bars(bars, reflections, vertices_);
   const size_t count = g.opaque + g.reflection;
 
   glDisable(GL_DEPTH_TEST);

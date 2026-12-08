@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /* The spectrum's picture as triangles: the bars and their peak marks, opaque,
- * then the bars' reflections under the baseline, fading out. Coordinates are
+ * then the bars' reflections under the baseline, fading out. The bars are the
+ * soft blue of the list's cards, whatever the car's colour. Coordinates are
  * the window's, -1 to 1 with y up, so the whole scene is two draws of one
  * buffer whatever the number of bars. */
 #ifndef AURA_BARS_GEOMETRY_HPP
@@ -10,7 +11,6 @@
 #include <stdint.h>
 
 #include "bars.hpp"
-#include "theme.hpp"
 
 namespace aura {
 
@@ -31,7 +31,7 @@ struct BarGeometry {
 };
 
 /* Fills `out` (kMaxBarVertices of them). */
-BarGeometry build_bars(const Bars& bars, const Theme& theme, bool reflections, BarVertex* out);
+BarGeometry build_bars(const Bars& bars, bool reflections, BarVertex* out);
 
 }  // namespace aura
 

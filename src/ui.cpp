@@ -191,14 +191,12 @@ bool Ui::init(int width, int height, const Theme& theme) {
   }
 
   /* --- A scene's panel: the back arrow and the scene's name on the left,
-   * the microphone on the right, on a dark strip so they read over a bright
-   * scene. A line in the car's colour marks the place a push acts on. --- */
+   * the microphone on the right, straight on the backdrop (the bars stop
+   * under it). A line in the car's colour marks the place a push acts on. --- */
   lv_obj_t* panel = box(screen, width, margin * 2);
   if (!panel) return false;
   panel_ = panel;
   lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, 0);
-  lv_obj_set_style_bg_color(panel, lv_color_hex(theme.background), 0);
-  lv_obj_set_style_bg_opa(panel, LV_OPA_70, 0);
   lv_obj_t* back = text(panel, LV_SYMBOL_LEFT, &lv_font_montserrat_28, theme.text);
   lv_obj_t* back_mark = box(panel, margin, 3);
   lv_obj_t* panel_title = text(panel, "", &lv_font_montserrat_28, theme.text);
