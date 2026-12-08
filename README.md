@@ -42,6 +42,23 @@ Settings (NBT Manager, OPTION on Aura): **Frame rate** 30 or 60 a second,
 Not affiliated with or endorsed by BMW AG. BMW, iDrive and NBT are trademarks
 of BMW AG.
 
+## Source layout
+
+| Folder | Holds | May use |
+| --- | --- | --- |
+| `src/core/` | what the app decides: the signal, the way through the screens, quality, themes | the C and C++ libraries only |
+| `src/scenes/<scene>/` | a scene: its logic, and its drawing in files named `*_gl` | `core/`; OpenGL ES 2 and the SDK in `*_gl` files only |
+| `src/look/` | pictures computed once into pixels: the backdrop's light, a card | the C and C++ libraries only |
+| `src/gl/` | OpenGL ES 2 shared by the screens: the backdrop, LVGL's display | `look/`, the SDK, LVGL |
+| `src/ui/` | the panels, in LVGL widgets | `core/`, `look/`, LVGL, the SDK |
+| `src/platform/` | helpers on the SDK | the SDK |
+| `src/main.cpp` | the loop that puts them together | everything |
+
+`tests/unit/` mirrors `src/`: `src/core/navigator.cpp` is tested by
+`tests/unit/core/navigator_test.cpp`. Everything that needs no window is
+there and runs under ASan and UBSan with `make unit-test`;
+`tests/test_aura.py` starts the built app as NBT Manager does.
+
 ## Build
 
 LVGL is a submodule: `git submodule update --init` after cloning.

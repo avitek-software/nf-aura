@@ -61,9 +61,12 @@ lvgl_objs = $(patsubst $(LVGL_PATH)/%.c,$(OBJ_DIR)/$(1)/lvgl/%.o,$(LVGL_SRC))
 LVGL_DEFS := -DLV_CONF_INCLUDE_SIMPLE -Isrc -I$(LVGL_PATH)
 
 # --- Our sources ---
-# The logic (no window, no LVGL, no SDK): what tests/unit_test.cpp links.
-LOGIC_SRC := src/audio_source.cpp src/bars.cpp src/bars_geometry.cpp src/card.cpp src/lamp.cpp src/navigator.cpp src/preview.cpp src/quality.cpp src/theme.cpp
-APP_SRC := $(LOGIC_SRC) src/backdrop.cpp src/display_gl.cpp src/scene_bars.cpp src/ui.cpp src/main.cpp
+# The logic (no window, no LVGL, no SDK): core/, look/ and each scene's files
+# other than its *_gl.cpp. It is what the unit tests in tests/unit/ link.
+LOGIC_SRC := $(sort $(wildcard src/core/*.cpp src/look/*.cpp)) \
+	$(filter-out %_gl.cpp,$(sort $(wildcard src/scenes/*/*.cpp)))
+# With a window: OpenGL ES 2 (gl/, a scene's *_gl.cpp), LVGL (ui/), the loop.
+APP_SRC := $(LOGIC_SRC) $(sort $(wildcard src/gl/*.cpp src/scenes/*/*_gl.cpp src/ui/*.cpp)) src/main.cpp
 APP_INC := $(NBT_SDK_INC) -Isrc -isystem $(LVGL_PATH) -DLV_CONF_INCLUDE_SIMPLE
 APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -Wdouble-promotion -fno-exceptions -fno-rtti $(CXXFLAGS)
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
@@ -114,9 +117,10 @@ $(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_
 # --- Tests ---
 # The logic alone, under ASan and UBSan: no window, no LVGL, no SDK.
 UNIT_TEST := $(BUILD_DIR)/aura-unit-test
-$(UNIT_TEST): tests/unit_test.cpp $(LOGIC_SRC) $(wildcard src/*.hpp)
+UNIT_SRC := $(sort $(shell find tests/unit -name '*.cpp'))
+$(UNIT_TEST): $(UNIT_SRC) $(LOGIC_SRC) $(shell find src tests/unit -name '*.hpp')
 	@mkdir -p $(dir $@)
-	$(CXX) -Isrc $(APP_CXXFLAGS) $(ASAN_FLAGS) tests/unit_test.cpp $(LOGIC_SRC) -o $@
+	$(CXX) -Isrc -Itests/unit $(APP_CXXFLAGS) $(ASAN_FLAGS) $(UNIT_SRC) $(LOGIC_SRC) -o $@
 
 unit-test: $(UNIT_TEST)
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 $(UNIT_TEST)
@@ -142,7 +146,7 @@ check-static-init: $(call objs,host,$(APP_SRC))
 	+@$(NBT_SDK_MAKE) check-static-init
 
 format:
-	clang-format -i src/*.cpp src/*.hpp tests/*.cpp
+	clang-format -i $$(find src tests -name '*.cpp' -o -name '*.hpp')
 
 # --- The head unit: built with the NBT toolchain ("make toolchain" in the
 # SDK once; its docs/native-apps.md). ---

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* LVGL's configuration: only what differs from LVGL's own defaults
  * (lv_conf_internal.h fills in the rest). Software rendering into a 32-bit
- * buffer with alpha that src/display_gl.cpp lays over the scene through
+ * buffer with alpha that src/gl/display_gl.cpp lays over the scene through
  * OpenGL ES 2; LVGL's built-in Montserrat fonts. */
 #ifndef LV_CONF_H
 #define LV_CONF_H

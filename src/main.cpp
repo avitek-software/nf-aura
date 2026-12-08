@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 /* Aura: calm animated scenes for the head unit's screen, on the NBT App SDK.
  * A welcome, a horizontal list of scenes, then the scene: the first is a
- * spectrum of bars. The scene draws with OpenGL ES 2 (scene_bars.cpp); the
- * panels over it are LVGL widgets (ui.cpp) that display_gl.cpp blends on
+ * spectrum of bars. The scene draws with OpenGL ES 2 (scenes/spectrum/); the
+ * panels over it are LVGL widgets (ui/) that gl/display_gl.cpp blends on
  * top. Turn chooses, push opens; in a scene, turn chooses between the back
  * arrow and the microphone and push does it. BACK goes back and a long BACK
  * hold quits. */
@@ -13,24 +13,24 @@
 
 #include <GLES2/gl2.h>
 
-#include "audio_source.hpp"
-#include "backdrop.hpp"
-#include "bars.hpp"
-#include "display_gl.hpp"
-#include "frame_timing.hpp"
+#include "core/audio_source.hpp"
+#include "gl/backdrop.hpp"
+#include "scenes/spectrum/bars.hpp"
+#include "gl/display_gl.hpp"
+#include "platform/frame_timing.hpp"
 #include "lvgl.h"
-#include "navigator.hpp"
+#include "core/navigator.hpp"
 #include "nbt/app/clock.hpp"
 #include "nbt/app/lifecycle.hpp"
 #include "nbt/app/log.hpp"
 #include "nbt/app/video.hpp"
 #include "nbt/controller/input.hpp"
 #include "nbt/frontend/pad_profiles.hpp"
-#include "preview.hpp"
-#include "quality.hpp"
-#include "scene_bars.hpp"
-#include "theme.hpp"
-#include "ui.hpp"
+#include "scenes/spectrum/preview.hpp"
+#include "core/quality.hpp"
+#include "scenes/spectrum/bars_gl.hpp"
+#include "core/theme.hpp"
+#include "ui/ui.hpp"
 
 namespace {
 
@@ -199,7 +199,7 @@ int main(int argc, char** argv) {
   lv_tick_set_cb(&tick_ms);
   aura::DisplayGl display;
   aura::Ui ui;
-  aura::SceneBars spectrum;
+  aura::BarsGl spectrum;
   aura::Backdrop backdrop;
   if (!display.init(width, height, user) || !ui.init(width, height, theme) ||
       (user && (!spectrum.init() || !backdrop.init(width, height)))) {
