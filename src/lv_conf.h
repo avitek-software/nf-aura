@@ -29,6 +29,7 @@
 #define LV_LOG_PRINTF 0
 
 /* Text: the built-in fonts in the sizes the screens use. */
+#define LV_FONT_MONTSERRAT_14 1
 #define LV_FONT_MONTSERRAT_20 1
 #define LV_FONT_MONTSERRAT_28 1
 #define LV_FONT_MONTSERRAT_48 1

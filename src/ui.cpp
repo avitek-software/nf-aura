@@ -41,8 +41,10 @@ lv_obj_t* text(lv_obj_t* parent, const char* string, const lv_font_t* font, uint
   return label;
 }
 
-/* The tone of a card's edge and of the strip at its top. */
+/* The tone of a card's edge. */
 const uint32_t kCardTone = 0x4d8cff;
+/* The word on a card whose scene is not made yet: the light blue of BMW M. */
+const uint32_t kSoonBlue = 0x81c4ff;
 
 /* A card's picture (card.hpp) as an LVGL image; NULL without memory. LVGL's
  * ARGB8888 is B, G, R, A in memory. */
@@ -187,12 +189,15 @@ bool Ui::init(int width, int height, const Theme& theme) {
     lv_obj_t* title = text(card, info.name, &lv_font_montserrat_28, ink);
     if (!symbol || !title) return false;
     if (info.available) rooms[i] = symbol;
-    lv_obj_align(symbol, LV_ALIGN_CENTER, 0, -height / 12);
-    lv_obj_align(title, LV_ALIGN_CENTER, 0, height / 14);
+    /* Low in the card, over its light: a line of the title's height lower
+     * than the middle would put them. */
+    lv_obj_align(symbol, LV_ALIGN_CENTER, 0, -height / 12 + height / 15);
+    lv_obj_align(title, LV_ALIGN_CENTER, 0, height / 14 + height / 15);
     if (!info.available) {
-      lv_obj_t* soon = text(card, "Soon", &lv_font_montserrat_20, theme.dim);
+      lv_obj_t* soon = text(card, "SOON", &lv_font_montserrat_14, kSoonBlue);
       if (!soon) return false;
-      lv_obj_align(soon, LV_ALIGN_CENTER, 0, height / 6);
+      lv_obj_set_style_text_letter_space(soon, 2, 0);
+      lv_obj_align(soon, LV_ALIGN_TOP_RIGHT, -height / 30, height / 34);
     }
     style_card(i, i == 0);
   }
