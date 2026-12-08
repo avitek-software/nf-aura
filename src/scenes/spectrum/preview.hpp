@@ -21,13 +21,12 @@ class Preview {
  public:
   Preview();
   /* Time passing; `moving` on the chosen card. Still, the bars settle where
-   * they rest. */
-  void step(uint32_t dt_ms, bool moving);
+   * they rest. True when the picture changed: this step's bars are to be
+   * drawn, the last step that brings them to rest included. */
+  bool step(uint32_t dt_ms, bool moving);
   /* kPreviewBars of each, 0 to 1, moving as the scene's bars do. */
   const float* heights() const { return bars_.heights(); }
   const float* peaks() const { return bars_.peaks(); }
-  /* Standing where it rests: its picture will not change until it moves. */
-  bool resting() const;
 
  private:
   Bars bars_;

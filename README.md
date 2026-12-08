@@ -48,10 +48,10 @@ of BMW AG.
 | --- | --- | --- |
 | `src/core/` | what the app decides: the signal, the way through the screens, quality, themes | the C and C++ libraries only |
 | `src/scenes/<scene>/` | a scene: its logic, and its drawing in files named `*_gl` | `core/`; OpenGL ES 2 and the SDK in `*_gl` files only |
-| `src/look/` | pictures computed once into pixels: the backdrop's light, a card | the C and C++ libraries only |
-| `src/gl/` | OpenGL ES 2 shared by the screens: the backdrop, LVGL's display | `look/`, the SDK, LVGL |
+| `src/look/` | pictures computed once into pixels: the backdrop's light, a card | `core/`, the C and C++ libraries |
+| `src/gl/` | OpenGL ES 2 shared by the screens: shaders, a textured quad, the backdrop, LVGL's display | `look/`, the SDK, LVGL |
 | `src/ui/` | the panels, in LVGL widgets | `core/`, `look/`, LVGL, the SDK |
-| `src/platform/` | the outside world behind small functions: files in the data folder, timing | `core/`, the SDK |
+| `src/platform/` | the outside world behind small functions: today, how long frames take | `core/`, the SDK |
 | `src/main.cpp` | the loop that puts them together | everything |
 
 `tests/unit/` mirrors `src/`: `src/core/navigator.cpp` is tested by

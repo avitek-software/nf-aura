@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-// How long frames take on the head unit (after NBTFoundry's nf-gauges): drawing (LVGL, the texture
-// upload) and showing (the quad, the buffer swap). Frames over their budget are counted and
-// reported at most every 10 s with the slowest one's parts; with the debug log, every 10 s also a
-// summary of all frames.
+// How long frames take on the head unit (after NBTFoundry's nf-gauges): drawing (the panels and
+// their texture upload, then the scene's and the quads' draw calls) and showing (the buffer swap).
+// Frames over their budget are counted and reported at most every 10 s with the slowest one's
+// parts; with the debug log, every 10 s also a summary of all frames.
 #ifndef AURA_PLATFORM_FRAME_TIMING_HPP
 #define AURA_PLATFORM_FRAME_TIMING_HPP
 
@@ -16,6 +16,14 @@ namespace aura {
 class FrameTiming {
  public:
   explicit FrameTiming(unsigned budget_ms) : budget_us_(budget_ms * 1000u) { reset(0); }
+
+  /* The frame rate changed: a new budget, counted from now. */
+  void set_budget(unsigned budget_ms) {
+    budget_us_ = budget_ms * 1000u;
+    reset(0);
+  }
+  /* A scene begins: what is reported is counted from its first frame. */
+  void restart() { reset(0); }
 
   static uint64_t now_us() {
     timespec ts;

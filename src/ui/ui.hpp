@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /* Aura's panels, in LVGL widgets over the scene: the welcome, the horizontal
- * list of scenes, a scene's panel with the microphone. They show a UiState
+ * list of scenes, a scene's panel with the back arrow, its name and the
+ * microphone. They show a UiState
  * and take no input of their own: navigator.hpp decides, this draws. */
 #ifndef AURA_UI_UI_HPP
 #define AURA_UI_UI_HPP
@@ -30,8 +31,9 @@ class Ui {
   ~Ui();
   /* Builds the panels on LVGL's display (display_gl.hpp), `width` x `height`. */
   bool init(int width, int height, const Theme& theme);
-  /* Redraws only what differs from the state last shown. */
-  void show(const UiState& state);
+  /* Redraws only what differs from the state last shown; true when anything
+   * did. */
+  bool show(const UiState& state);
   /* Where a scene's card leaves room for its preview, in the window's pixels
    * from its top left; false for a scene that has none. */
   bool preview_box(int scene, int* left, int* top, int* right, int* bottom) const;
@@ -40,6 +42,9 @@ class Ui {
   Ui(const Ui&);
   Ui& operator=(const Ui&);
 
+  bool build_welcome(int width, int height);
+  bool build_list(int width, int height);
+  bool build_panel(int width, int height);
   void style_card(int scene, bool selected);
 
   const Theme* theme_;
@@ -48,6 +53,7 @@ class Ui {
   void* welcome_; /* lv_obj_t, as all below */
   void* list_;
   void* cards_[kSceneCount];
+  void* rooms_[kSceneCount];    /* where a made scene's card leaves room for its preview */
   int preview_[kSceneCount][4]; /* left, top, right, bottom; all 0 without one */
   void* card_plain_;            /* lv_image_dsc_t: a card's picture, and the chosen card's */
   void* card_chosen_;

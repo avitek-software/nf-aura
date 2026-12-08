@@ -4,10 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "look/card.hpp"
-
 #include "lvgl.h"
 #include "nbt/app/log.hpp"
+
+#include "core/colour.hpp"
+#include "look/card.hpp"
 
 namespace aura {
 namespace {
@@ -41,8 +42,6 @@ lv_obj_t* text(lv_obj_t* parent, const char* string, const lv_font_t* font, uint
   return label;
 }
 
-/* The tone of a card's edge. */
-const uint32_t kCardTone = 0x4d8cff;
 /* The word on a card whose scene is not made yet: the light blue of BMW M. */
 const uint32_t kSoonBlue = 0x81c4ff;
 
@@ -57,7 +56,7 @@ lv_image_dsc_t* card_image(int width, int height, uint32_t chosen, bool is_chose
     free(pixels);
     return NULL;
   }
-  card_pixels(width, height, kCardTone, chosen, is_chosen, pixels);
+  card_pixels(width, height, kToneBlue, chosen, is_chosen, pixels);
   for (size_t i = 0; i < size; i += 4) {
     const uint8_t red = pixels[i];
     pixels[i] = pixels[i + 2];
@@ -80,15 +79,10 @@ void free_image(void* p) {
   free(image);
 }
 
+/* The symbol on the card of a scene that is listed and not made yet (one
+ * that is made shows itself in small instead). */
 const char* scene_symbol(int scene) {
-  switch (scene) {
-    case kSceneSpectrum:
-      return LV_SYMBOL_AUDIO;
-    case kSceneFireplace:
-      return LV_SYMBOL_CHARGE;
-    default:
-      return LV_SYMBOL_TINT;
-  }
+  return scene == kSceneFireplace ? LV_SYMBOL_CHARGE : LV_SYMBOL_TINT;
 }
 
 const char* mic_text(AudioSource::MicState state) {
@@ -97,9 +91,10 @@ const char* mic_text(AudioSource::MicState state) {
       return LV_SYMBOL_AUDIO "  Microphone";
     case AudioSource::kMicOff:
       return LV_SYMBOL_MUTE "  Microphone off: demo signal";
-    default:
-      return LV_SYMBOL_MUTE "  Demo signal: no microphone yet";
+    case AudioSource::kMicUnavailable:
+      break;
   }
+  return LV_SYMBOL_MUTE "  Demo signal: no microphone yet";
 }
 
 }  // namespace
@@ -123,7 +118,7 @@ Ui::Ui()
       mic_mark_(NULL),
       fps_(NULL) {
   memset(&shown_, 0, sizeof(shown_));
-  for (int i = 0; i < kSceneCount; ++i) cards_[i] = NULL;
+  for (int i = 0; i < kSceneCount; ++i) cards_[i] = rooms_[i] = NULL;
   memset(preview_, 0, sizeof(preview_));
 }
 
@@ -132,15 +127,9 @@ Ui::~Ui() {
   free_image(card_chosen_);
 }
 
-bool Ui::init(int width, int height, const Theme& theme) {
-  theme_ = &theme;
-  const int margin = height / 12;
+bool Ui::build_welcome(int width, int height) {
+  const Theme& theme = *theme_;
   lv_obj_t* screen = lv_screen_active();
-  /* The scene, or the background the frame was cleared to, shows through. */
-  lv_obj_set_style_bg_opa(screen, LV_OPA_TRANSP, 0);
-  lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, 0);
-  lv_obj_set_scrollable(screen, false);
-
   /* --- The welcome: the name, a line in the car's colour, a word. --- */
   lv_obj_t* welcome = box(screen, width, height);
   if (!welcome) return false;
@@ -156,6 +145,13 @@ bool Ui::init(int width, int height, const Theme& theme) {
   lv_obj_align(line, LV_ALIGN_CENTER, 0, height / 40);
   lv_obj_align(word, LV_ALIGN_CENTER, 0, height / 8);
 
+  return true;
+}
+
+bool Ui::build_list(int width, int height) {
+  const Theme& theme = *theme_;
+  const int margin = height / 12;
+  lv_obj_t* screen = lv_screen_active();
   /* --- The list: one card per scene, side by side. --- */
   lv_obj_t* list = box(screen, width, height);
   if (!list) return false;
@@ -171,13 +167,12 @@ bool Ui::init(int width, int height, const Theme& theme) {
   lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_column(row, margin / 2, 0);
-  card_plain_ = card_image(width / 4, height / 2, theme.accent, false);
-  card_chosen_ = card_image(width / 4, height / 2, theme.accent, true);
+  const int card_w = width / 4, card_h = height / 2;
+  card_plain_ = card_image(card_w, card_h, theme.accent, false);
+  card_chosen_ = card_image(card_w, card_h, theme.accent, true);
   if (!card_plain_ || !card_chosen_) return false;
-  lv_obj_t* rooms[kSceneCount];
-  for (int i = 0; i < kSceneCount; ++i) rooms[i] = NULL;
   for (int i = 0; i < kSceneCount; ++i) {
-    lv_obj_t* card = box(row, width / 4, height / 2);
+    lv_obj_t* card = box(row, card_w, card_h);
     if (!card) return false;
     cards_[i] = card;
     const SceneInfo& info = scene_info(i);
@@ -188,7 +183,7 @@ bool Ui::init(int width, int height, const Theme& theme) {
                                       : text(card, scene_symbol(i), &lv_font_montserrat_48, ink);
     lv_obj_t* title = text(card, info.name, &lv_font_montserrat_28, ink);
     if (!symbol || !title) return false;
-    if (info.available) rooms[i] = symbol;
+    if (info.available) rooms_[i] = symbol;
     /* Low in the card, over its light: a line of the title's height lower
      * than the middle would put them. */
     lv_obj_align(symbol, LV_ALIGN_CENTER, 0, -height / 12 + height / 15);
@@ -202,6 +197,13 @@ bool Ui::init(int width, int height, const Theme& theme) {
     style_card(i, i == 0);
   }
 
+  return true;
+}
+
+bool Ui::build_panel(int width, int height) {
+  const Theme& theme = *theme_;
+  const int margin = height / 12;
+  lv_obj_t* screen = lv_screen_active();
   /* --- A scene's panel: the back arrow and the scene's name on the left,
    * the microphone on the right, straight on the backdrop (the bars stop
    * under it). A line in the car's colour marks the place a push acts on. --- */
@@ -230,6 +232,20 @@ bool Ui::init(int width, int height, const Theme& theme) {
   lv_obj_set_style_bg_color(mic_mark, lv_color_hex(theme.accent), 0);
   lv_obj_set_style_bg_opa(mic_mark, LV_OPA_COVER, 0);
 
+  return true;
+}
+
+bool Ui::init(int width, int height, const Theme& theme) {
+  theme_ = &theme;
+  lv_obj_t* screen = lv_screen_active();
+  /* The scene, or the background the frame was cleared to, shows through. */
+  lv_obj_set_style_bg_opa(screen, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, 0);
+  lv_obj_set_scrollable(screen, false);
+  if (!build_welcome(width, height) || !build_list(width, height) || !build_panel(width, height)) {
+    return false;
+  }
+  const int margin = height / 12;
   lv_obj_t* fps = text(screen, "", &lv_font_montserrat_20, theme.dim);
   if (!fps) return false;
   fps_ = fps;
@@ -238,9 +254,9 @@ bool Ui::init(int width, int height, const Theme& theme) {
   /* Where the previews go, now that everything has its place. */
   lv_obj_update_layout(screen);
   for (int i = 0; i < kSceneCount; ++i) {
-    if (!rooms[i]) continue;
+    if (!rooms_[i]) continue;
     lv_area_t area;
-    lv_obj_get_coords(rooms[i], &area);
+    lv_obj_get_coords(obj(rooms_[i]), &area);
     preview_[i][0] = area.x1;
     preview_[i][1] = area.y1;
     preview_[i][2] = area.x2 + 1;
@@ -266,8 +282,13 @@ void Ui::style_card(int scene, bool selected) {
   lv_obj_set_style_bg_image_src(obj(cards_[scene]), selected ? card_chosen_ : card_plain_, 0);
 }
 
-void Ui::show(const UiState& state) {
+bool Ui::show(const UiState& state) {
   const bool first = !shown_once_;
+  /* Field by field: the bytes between the fields are nobody's. */
+  const bool changed =
+      first || state.screen != shown_.screen || state.selected != shown_.selected ||
+      state.panel != shown_.panel || state.focus != shown_.focus || state.mic != shown_.mic ||
+      state.show_fps != shown_.show_fps || (state.show_fps && state.fps != shown_.fps);
   if (first || state.screen != shown_.screen) {
     lv_obj_set_hidden(obj(welcome_), state.screen != Navigator::kWelcome);
     lv_obj_set_hidden(obj(list_), state.screen != Navigator::kList);
@@ -291,12 +312,13 @@ void Ui::show(const UiState& state) {
     lv_obj_set_hidden(obj(back_mark_), state.focus != Navigator::kFocusBack);
     lv_obj_set_hidden(obj(mic_mark_), state.focus != Navigator::kFocusMic);
   }
-  if (first || state.show_fps != shown_.show_fps || state.fps != shown_.fps) {
+  if (first || state.show_fps != shown_.show_fps || (state.show_fps && state.fps != shown_.fps)) {
     lv_obj_set_hidden(obj(fps_), !state.show_fps);
     if (state.show_fps) lv_label_set_text_fmt(obj(fps_), "%u fps", state.fps);
   }
   shown_ = state;
   shown_once_ = true;
+  return changed;
 }
 
 }  // namespace aura

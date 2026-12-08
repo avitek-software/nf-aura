@@ -52,6 +52,17 @@ class Knob:
         self.send()
 
 
+def package_settings():
+    """The settings release/package.args declares: key -> (default, choices)."""
+    lines = (ROOT / "release/package.args").read_text().splitlines()
+    found = {}
+    for flag, value in zip(lines, lines[1:]):
+        if flag == "--setting":
+            key, _label, default, choices = value.split("|")
+            found[key] = (default, choices.split(","))
+    return found
+
+
 def xvfb():
     r, w = os.pipe()
     proc = subprocess.Popen(
@@ -98,6 +109,20 @@ class App:
             if not chunk:
                 raise AssertionError(f"no line matching {pattern!r}; saw {self.seen[-30:]!r}")
             self.buf += chunk
+
+    def drain(self):
+        """Forgets what was logged up to now, so the next wait() is about what
+        comes after this moment and not about a line waiting from before."""
+        fd = self.proc.stderr.fileno()
+        while select.select([fd], [], [], 0)[0]:
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                break
+            self.buf += chunk
+        while b"\n" in self.buf:
+            raw, self.buf = self.buf.split(b"\n", 1)
+            self.seen.append(raw.decode(errors="replace"))
+        self.lines = []
 
     def stop(self, sig=signal.SIGTERM):
         """Sends `sig` (None: only waits for the end) and returns the status."""
@@ -147,19 +172,21 @@ class UserLaunchTest(unittest.TestCase):
         self.x.wait(timeout=5)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def start(self, theme=None, **settings):
+    def start(self, theme=None, caps="show,controller", settings_file=None, **settings):
         env = {
             "NBT_LAUNCH": "user", "DISPLAY": self.display, "LIBGL_ALWAYS_SOFTWARE": "1",
             "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.tmp),
-            "NBT_BRIDGE_CAPS": "show,controller",
+            "NBT_BRIDGE_CAPS": caps,
             "NBT_CONTROLLER_FD": str(self.controller_app.fileno()),
         }
+        if settings_file:
+            env["NBT_SETTINGS_FILE"] = str(settings_file)
         env.update({"NBT_SETTING_" + k.upper(): v for k, v in settings.items()})
         if theme:
             env["NBT_THEME"] = theme
         app = App(env, pass_fds=(self.controller_app.fileno(),))
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
-        app.wait(r"ready, 1280x480, caps show,controller")
+        app.wait(rf"ready, 1280x480, caps {caps}")
         return app
 
     def test_it_runs_and_stops_when_asked(self):
@@ -218,15 +245,92 @@ class UserLaunchTest(unittest.TestCase):
         app.wait(r"microphone: asked off, unavailable", timeout=3)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
-    def test_the_theme_and_the_frame_rate_come_from_the_car_and_the_settings(self):
+    def test_the_theme_comes_from_the_cars_make(self):
         app = self.start()
-        app.wait(r"theme bmw, 33 ms a frame, microphone unavailable")
+        app.wait(r"theme bmw, microphone unavailable")
         self.assertEqual(app.stop(), 0, app.seen[-20:])
-        app = self.start(theme="mini", frame_rate="60")
-        app.wait(r"theme mini, 16 ms a frame")
+        app = self.start(theme="mini")
+        app.wait(r"theme mini, ")
         self.assertEqual(app.stop(), 0, app.seen[-20:])
-        app = self.start(theme="no-such-make", frame_rate="1000")
-        app.wait(r"theme bmw, 33 ms a frame")
+        app = self.start(theme="no-such-make")
+        app.wait(r"theme bmw, ")
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_every_setting_of_the_package_is_one_the_app_takes(self):
+        """release/package.args and the app name the same settings: each key,
+        each of its choices, and the default for a value it does not list."""
+        declared = package_settings()
+        self.assertEqual(sorted(declared), ["debug_log", "frame_rate", "show_fps"])
+        app = self.start()
+        line = app.wait(r"settings: ")
+        for key, (default, _) in declared.items():
+            self.assertIn(f" {key}={default}", line)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        for key, (default, choices) in declared.items():
+            for value, taken in [(c, c) for c in choices] + [("1000", default), ("", default)]:
+                app = self.start(**{key: value})
+                line = app.wait(r"settings: ")
+                self.assertIn(f" {key}={taken}", line, f"{key}={value!r}")
+                self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def frames(self, app):
+        """The next once-a-second count of the debug log: (frames drawn
+        because something moved, loops of the frame loop, frames put on screen
+        whatever for)."""
+        line = app.wait(r"frames in the last second: \d+ of \d+ loops, \d+ shown$", timeout=4)
+        return tuple(int(n) for n in re.search(r"(\d+) of (\d+) loops, (\d+) shown$", line).groups())
+
+    def test_a_list_at_rest_draws_nothing_and_a_scene_draws_every_loop(self):
+        """What keeps the head unit cool: no frame put on screen while nothing
+        moves, and one per loop, no more, while something does. The counter on
+        screen changes nothing of it."""
+        for show_fps in ("off", "on"):
+            app = self.start(debug_log="on", show_fps=show_fps)
+            knob = Knob(self.controller)
+            knob.turn(1)
+            app.wait(r"screen: list", timeout=3)
+            knob.turn(1)  # off the spectrum's card: its preview settles, then nothing moves
+            time.sleep(3.0)  # the settling (under two seconds) and the counter's last change
+            app.drain()  # from here on: the list at rest
+            self.frames(app)  # a second that may have begun before this moment
+            for _ in range(3):  # every second after it, not one of them now and then
+                moved, loops, shown = self.frames(app)
+                self.assertEqual((moved, shown), (0, 0), f"show_fps={show_fps}")
+                self.assertGreater(loops, 5)  # the loop itself goes on: the heartbeat does
+            knob.turn(-1)
+            knob.tap(PUSH)
+            app.wait(r"screen: scene Spectrum", timeout=3)
+            self.frames(app)  # the second the scene opened in
+            for _ in range(2):
+                moved, loops, shown = self.frames(app)
+                self.assertEqual((moved, shown), (loops, loops), f"show_fps={show_fps}")  # a frame each loop
+                self.assertLessEqual(loops, 32)  # 33 ms a loop: thirty or so, never a busy loop
+            self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_a_frame_rate_chosen_while_running_takes_effect(self):
+        """NBT Manager rewrites the settings while the app runs."""
+        path = self.tmp / "settings"
+
+        def write(**values):
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with open(fd, "w") as f:
+                f.write("NBTVALUES1\n" + "".join(f"{k}={v}\n" for k, v in values.items()))
+
+        write(frame_rate="30", debug_log="on")
+        app = self.start(caps="show,controller,live-settings", settings_file=path)
+        knob = Knob(self.controller)
+        knob.tap(PUSH)
+        app.wait(r"screen: list", timeout=3)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Spectrum", timeout=3)
+        self.frames(app)
+        _, at_thirty, _ = self.frames(app)
+        write(frame_rate="60", debug_log="on")
+        app.wait(r"settings changed: frame_rate=60 ", timeout=5)
+        self.frames(app)  # the second it changed in
+        moved, at_sixty, shown = self.frames(app)
+        self.assertGreater(at_sixty, at_thirty + 8, (at_thirty, at_sixty))  # 16 ms a loop, not 33
+        self.assertEqual((moved, shown), (at_sixty, at_sixty))
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_a_long_back_hold_quits(self):

@@ -3,6 +3,8 @@
 
 #include <math.h>
 
+#include "core/numbers.hpp"
+
 namespace aura {
 namespace {
 
@@ -45,24 +47,26 @@ Preview::Preview() : phase_ms_(0) {
   bars_.step(levels_of(kRest), 1);
 }
 
-bool Preview::resting() const {
+bool Preview::step(uint32_t dt_ms, bool moving) {
+  float before[kPreviewBars * 2];
   for (int i = 0; i < kPreviewBars; ++i) {
-    if (bars_.height(i) != kRest[i] || bars_.peak(i) != kRest[i]) return false;
+    before[i] = bars_.height(i);
+    before[kPreviewBars + i] = bars_.peak(i);
   }
-  return true;
-}
-
-void Preview::step(uint32_t dt_ms, bool moving) {
-  if (!moving) {
-    phase_ms_ = 0;
+  if (moving) {
+    /* A pause is not a jump ahead in the loop. */
+    phase_ms_ = (phase_ms_ + capped_step(dt_ms)) % kPreviewLoopMs;
+    float now[kPreviewBars];
+    preview_levels(phase_ms_, now);
+    bars_.step(levels_of(now), dt_ms);
+  } else {
+    phase_ms_ = 0; /* chosen again, the loop starts from its start */
     bars_.step(levels_of(kRest), dt_ms);
-    return;
   }
-  /* A pause is not a jump ahead in the loop. */
-  phase_ms_ = (phase_ms_ + (dt_ms > 250 ? 250 : dt_ms)) % kPreviewLoopMs;
-  float now[kPreviewBars];
-  preview_levels(phase_ms_, now);
-  bars_.step(levels_of(now), dt_ms);
+  for (int i = 0; i < kPreviewBars; ++i) {
+    if (before[i] != bars_.height(i) || before[kPreviewBars + i] != bars_.peak(i)) return true;
+  }
+  return false;
 }
 
 }  // namespace aura
