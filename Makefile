@@ -5,6 +5,7 @@
 #   test              the unit tests of the logic (unit-test), then the Python
 #                     tests (the host build started as NBT Manager starts it,
 #                     the package, the notices)
+#   unit-test         the logic alone (tests/unit/), under ASan and UBSan
 #   test-asan         the launches under AddressSanitizer and UBSan
 #   check-static-init nothing of ours runs before main
 #   notice            legal/NOTICE.txt (notice-check: it is current)
@@ -127,7 +128,7 @@ unit-test: $(UNIT_TEST)
 
 test: host unit-test
 	$(APP_ENV)=$(abspath $(HOST_APP)) NBT_MGR_DIR=$(abspath $(NBT_MGR_DIR)) NBT_SDK_DIR=$(NBT_SDK_ROOT) \
-		$(PYTHON) -m unittest discover -s tests -v
+		NBT_APP_FORM=$(FORM) $(PYTHON) -m unittest discover -s tests -v
 
 test-asan: $(ASAN_APP)
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
