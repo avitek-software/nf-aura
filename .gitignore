@@ -46,3 +46,7 @@ compile_commands.json
 *.core
 vgcore.*
 *.log
+
+# Local agent configuration and working notes: never in the repository.
+/.claude/
+/CLAUDE.local.md

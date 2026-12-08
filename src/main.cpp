@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-/* My App: the least an NBT Manager application does, on the NBT App SDK. It
+/* Aura: the least an NBT Manager application does, on the NBT App SDK. It
  * opens the window, shows its name, sends its heartbeat and status, follows
  * its settings and stops when asked or on a long BACK hold. Keep the order of
  * main(); put the application where the comments say. */
@@ -45,7 +45,7 @@ void apply_settings(const nbt::app::Lifecycle& lifecycle) {
 
 int main(int argc, char** argv) {
   /* 1. The bridge: NBT Manager's descriptors, the launch mode, the settings. */
-  nbt::app::log_init("myapp");
+  nbt::app::log_init("aura");
   nbt::app::Lifecycle lifecycle;
   const int started = lifecycle.init(argc, argv);
   if (started != 0) return started;
@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
   nbt::frontend::Overlay overlay;
   const bool user = lifecycle.is_user_mode();
   if (user) {
-    const nbt::app::VideoConfig window = {"My App", kPanelWidth, kPanelHeight};
+    const nbt::app::VideoConfig window = {"Aura", kPanelWidth, kPanelHeight};
     if (!video.init(lifecycle.surface_id(), &window) || !overlay.init()) {
       nbt::app::log_info("no window: the car will not show it");
       return 1;
@@ -104,8 +104,8 @@ int main(int argc, char** argv) {
       glClear(GL_COLOR_BUFFER_BIT);
       const int scale = nbt::frontend::Overlay::scale_for(height) * 2;
       overlay.begin(width, height);
-      overlay.text((width - nbt::frontend::Overlay::text_width("My App", scale)) / 2,
-                   (height - nbt::frontend::Overlay::kGlyph * scale) / 2, scale, "My App",
+      overlay.text((width - nbt::frontend::Overlay::text_width("Aura", scale)) / 2,
+                   (height - nbt::frontend::Overlay::kGlyph * scale) / 2, scale, "Aura",
                    0xffffffffu);
       overlay.end();
       video.swap();

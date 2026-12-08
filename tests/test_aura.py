@@ -18,7 +18,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = Path(os.environ.get("NBT_MYAPP_APP", ROOT / "build/nbt-myapp-host"))
+APP = Path(os.environ.get("NBT_AURA_APP", ROOT / "build/nbt-aura-host"))
 MGR_DIR = Path(os.environ.get("NBT_MGR_DIR", ROOT.parent / "manager"))
 SDK_DIR = Path(os.environ.get("NBT_SDK_DIR", ROOT.parent / "sdk"))
 FORM = os.environ.get("NBT_APP_FORM", "module")  # the Makefile's FORM
@@ -114,7 +114,7 @@ class CheckLaunchTest(unittest.TestCase):
 @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
 class UserLaunchTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="nbt-myapp-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="nbt-aura-"))
         self.x, self.display = xvfb()
         self.controller_app, self.controller = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
 
@@ -186,9 +186,9 @@ class PackageTest(unittest.TestCase):
                             f"PACKAGE_INPUT={binary}", f"APP_KEY={key}", f"NBT_MGR_DIR={MGR_DIR}",
                             f"NBT_SDK_DIR={SDK_DIR}", "APP_VERSION=0.1.0", "APP_SEQ=1000"],
                            check=True, capture_output=True)
-            out = subprocess.run([str(verify), str(tmp / "myapp-0.1.0.nbt"), str(public), "myapp",
+            out = subprocess.run([str(verify), str(tmp / "aura-0.1.0.nbt"), str(public), "aura",
                                   "nbt_6.5_armv7"], check=True, capture_output=True, text=True).stdout
-            self.assertIn("app=myapp\n", out)
+            self.assertIn("app=aura\n", out)
             if FORM == "native":
                 self.assertIn("bridge=1.5\n", out)
                 self.assertIn("bridge-uses=show,controller\n", out)

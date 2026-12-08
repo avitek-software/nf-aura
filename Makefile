@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: MPL-2.0
-# My App for NBT Manager. Targets:
-#   host              build/nbt-myapp-host (Linux, X11)
+# Aura for NBT Manager. Targets:
+#   host              build/nbt-aura-host (Linux, X11)
 #   test              the Python tests (the host build started as NBT Manager
 #                     starts it, the package, the notices)
 #   test-asan         the launches under AddressSanitizer and UBSan
 #   check-static-init nothing of ours runs before main
 #   notice            legal/NOTICE.txt (notice-check: it is current)
 # For the head unit, with the NBT toolchain, in the form FORM names:
-#   module            build/nbt-myapp.so, loaded into NBT Manager's nbt-runner
-#   guest             build/nbt-myapp.guest, nbt-runner's child process: the
+#   module            build/nbt-aura.so, loaded into NBT Manager's nbt-runner
+#   guest             build/nbt-aura.guest, nbt-runner's child process: the
 #                     form GPL or LGPL code needs
-#   native            build/nbt-myapp-native, a program of its own, without
+#   native            build/nbt-aura-native, a program of its own, without
 #                     the runner; native-check: its imports exist on the car
 #   vm-test           FORM's payload in the SDK's VM
 #   package           FORM's signed package (APP_KEY; APP_VERSION, APP_SEQ)
@@ -18,7 +18,7 @@
 SHELL := /bin/bash
 
 # The application's id, as in release/package.args.
-APP := myapp
+APP := aura
 # The form the package carries: module, guest or native (README, "The form").
 FORM ?= module
 

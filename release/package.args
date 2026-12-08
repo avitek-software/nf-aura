@@ -6,7 +6,7 @@
 # nbt-runner (runner); the native form's lines are in native.args.
 # Capabilities and limits: NBTFoundry/manager, docs/app-bridge.md.
 --app
-myapp
+aura
 --compat
 nbt_6.5_armv7
 --bridge
@@ -22,7 +22,7 @@ debug_log|Debug log|off|off,on
 --property
 Licence|MPL-2.0
 --text
-My App for NBT Manager.
+Aura for NBT Manager.
 --text=
 --text
-Source, licences and notices: https://github.com/NBTFoundry/template
+Source, licences and notices: https://github.com/avitek-software/nf-aura
