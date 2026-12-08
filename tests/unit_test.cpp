@@ -7,6 +7,7 @@
 
 #include "audio_source.hpp"
 #include "bars.hpp"
+#include "lamp.hpp"
 #include "navigator.hpp"
 #include "quality.hpp"
 #include "theme.hpp"
@@ -307,6 +308,60 @@ void half_rate_draws_every_other_frame() {
   CHECK(q.draws(0) && !q.draws(1) && q.draws(2));
 }
 
+/* --- The list's backdrop --- */
+
+struct Pixel {
+  int r, g, b, a;
+};
+
+Pixel pixel_at(const uint8_t* rgba, int width, int x, int y) {
+  const uint8_t* p = rgba + (y * width + x) * 4;
+  const Pixel px = {p[0], p[1], p[2], p[3]};
+  return px;
+}
+
+void the_lamp_is_a_blue_light_from_above_on_a_night_ground() {
+  current = __func__;
+  enum { kW = 160, kH = 60 };
+  static uint8_t a[kW * kH * 4], b[kW * kH * 4];
+  aura::lamp_pixels(kW, kH, a);
+  aura::lamp_pixels(kW, kH, b);
+  CHECK(!memcmp(a, b, sizeof(a))); /* the same picture every time */
+
+  /* Under the light, a third of the way across at the top: the brightest
+   * place, and blue. */
+  const Pixel lit = pixel_at(a, kW, kW * 34 / 100, 0);
+  const Pixel far_corner = pixel_at(a, kW, kW - 1, kH - 1);
+  const Pixel left_bottom = pixel_at(a, kW, 0, kH - 1);
+  CHECK(lit.b > lit.r + 40 && lit.b > lit.g);
+  CHECK(lit.b > 90 && lit.b < 160); /* a glow, not a lamp in the eyes */
+  /* The ground where the light does not reach: #04080f, give or take the noise. */
+  CHECK(far_corner.r >= 4 && far_corner.r <= 5 && far_corner.g >= 8 && far_corner.g <= 9);
+  CHECK(far_corner.b >= 15 && far_corner.b <= 16);
+  CHECK(left_bottom.b <= 17);
+  /* The light fades all the way down, with no step in it. */
+  int previous = lit.b;
+  for (int y = 0; y < kH; ++y) {
+    const Pixel p = pixel_at(a, kW, kW * 34 / 100, y);
+    CHECK(p.a == 255);
+    CHECK(p.b <= previous + 1);
+    CHECK(previous - p.b <= 8);
+    previous = p.b;
+  }
+  /* It falls left of the middle: brighter there than as far to the right. */
+  CHECK(pixel_at(a, kW, kW * 30 / 100, kH / 4).b > pixel_at(a, kW, kW * 70 / 100, kH / 4).b);
+}
+
+void the_lamp_draws_nothing_into_no_picture() {
+  current = __func__;
+  uint8_t one[4] = {1, 2, 3, 4};
+  aura::lamp_pixels(0, 5, one);
+  aura::lamp_pixels(5, -1, one);
+  CHECK(one[0] == 1 && one[3] == 4);
+  aura::lamp_pixels(1, 1, one);
+  CHECK(one[3] == 255);
+}
+
 /* --- The themes --- */
 
 void an_unknown_theme_is_bmws() {
@@ -336,6 +391,8 @@ int main() {
   every_change_a_screen_shows_bumps_the_revision();
   quality_steps_down_only_when_late_for_most_of_a_window();
   half_rate_draws_every_other_frame();
+  the_lamp_is_a_blue_light_from_above_on_a_night_ground();
+  the_lamp_draws_nothing_into_no_picture();
   an_unknown_theme_is_bmws();
   if (failures) {
     fprintf(stderr, "%d check(s) failed\n", failures);

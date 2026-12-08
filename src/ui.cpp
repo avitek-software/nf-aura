@@ -38,6 +38,9 @@ lv_obj_t* text(lv_obj_t* parent, const char* string, const lv_font_t* font, uint
   return label;
 }
 
+/* A card on the list's blue backdrop: night blue, and the light shows through. */
+const uint32_t kCardOnLamp = 0x0b1424;
+
 const char* scene_symbol(int scene) {
   switch (scene) {
     case kSceneSpectrum:
@@ -184,7 +187,8 @@ void Ui::style_card(int scene, bool selected) {
   lv_obj_t* card = obj(cards_[scene]);
   /* The chosen card: lit, with the car's colour under it, as iDrive's own
    * tiles are. */
-  lv_obj_set_style_bg_color(card, lv_color_hex(selected ? theme_->accent_deep : theme_->card), 0);
+  lv_obj_set_style_bg_color(card, lv_color_hex(selected ? theme_->accent_deep : kCardOnLamp), 0);
+  lv_obj_set_style_bg_opa(card, selected ? LV_OPA_COVER : LV_OPA_70, 0);
   lv_obj_set_style_border_width(card, selected ? 5 : 0, 0);
   lv_obj_set_style_border_color(card, lv_color_hex(theme_->accent), 0);
 }

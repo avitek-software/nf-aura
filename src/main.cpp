@@ -14,6 +14,7 @@
 #include <GLES2/gl2.h>
 
 #include "audio_source.hpp"
+#include "backdrop.hpp"
 #include "bars.hpp"
 #include "display_gl.hpp"
 #include "frame_timing.hpp"
@@ -198,8 +199,9 @@ int main(int argc, char** argv) {
   aura::DisplayGl display;
   aura::Ui ui;
   aura::SceneBars spectrum;
+  aura::Backdrop backdrop;
   if (!display.init(width, height, user) || !ui.init(width, height, theme) ||
-      (user && !spectrum.init())) {
+      (user && (!spectrum.init() || !backdrop.init(width, height)))) {
     nbt::app::log_info("the screens could not be built (%dx%d)", width, height);
     return 1;
   }
@@ -314,6 +316,7 @@ int main(int argc, char** argv) {
       const uint64_t drawing = aura::FrameTiming::now_us();
       glViewport(0, 0, width, height);
       clear_to(theme.background);
+      if (nav.screen() == aura::Navigator::kList) backdrop.draw();
       if (in_scene) spectrum.draw(bars, theme, quality.level() == aura::Quality::kFull);
       display.draw(width, height);
       const uint64_t drawn = aura::FrameTiming::now_us();
@@ -340,6 +343,7 @@ int main(int argc, char** argv) {
   /* 5. A clean end: status 0 when asked to stop. */
   nbt::app::log_stage("closing");
   spectrum.shutdown();
+  backdrop.shutdown();
   display.shutdown();
   lv_deinit();
   video.shutdown();
