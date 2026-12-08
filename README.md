@@ -51,7 +51,7 @@ of BMW AG.
 | `src/look/` | pictures computed once into pixels: the backdrop's light, a card | the C and C++ libraries only |
 | `src/gl/` | OpenGL ES 2 shared by the screens: the backdrop, LVGL's display | `look/`, the SDK, LVGL |
 | `src/ui/` | the panels, in LVGL widgets | `core/`, `look/`, LVGL, the SDK |
-| `src/platform/` | helpers on the SDK | the SDK |
+| `src/platform/` | the outside world behind small functions: files in the data folder, timing | `core/`, the SDK |
 | `src/main.cpp` | the loop that puts them together | everything |
 
 `tests/unit/` mirrors `src/`: `src/core/navigator.cpp` is tested by
