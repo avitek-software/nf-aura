@@ -11,7 +11,7 @@ struct Rgb {
 };
 
 /* The ground, from the top down. */
-const Rgb kTop = {5.0f, 11.0f, 22.0f}, kLow = {3.0f, 7.0f, 14.0f}, kBottom = {2.0f, 4.0f, 9.0f};
+const Rgb kTop = {8.0f, 19.0f, 34.0f}, kLow = {5.0f, 11.0f, 22.0f}, kBottom = {4.0f, 8.0f, 15.0f};
 const float kLowAt = 0.72f;
 
 /* An ellipse of light: its centre and radii as shares of the picture's width

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-/* The list's backdrop: a near-black blue ground with a sky-blue light falling
+/* The list's backdrop: a night-blue ground with a sky-blue light falling
  * from above, as a low sun does. Three soft ellipses of light over a vertical
  * gradient, computed once into pixels; nothing of it is worked out per frame. */
 #ifndef AURA_LAMP_HPP
@@ -9,8 +9,8 @@
 
 namespace aura {
 
-/* The light's size in the list: two thirds of the one it was drawn at. */
-const float kLampScale = 2.0f / 3.0f;
+/* The light's size in the list: the one it was drawn at. */
+const float kLampScale = 1.0f;
 
 /* Fills `rgba` (width * height * 4 bytes, the top row first, opaque) with the
  * ground and the light at `scale` times its size: the whole light, its three

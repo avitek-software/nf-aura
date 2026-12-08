@@ -39,7 +39,7 @@ lv_obj_t* text(lv_obj_t* parent, const char* string, const lv_font_t* font, uint
 }
 
 /* A card on the list's blue backdrop: night blue, and the light shows through. */
-const uint32_t kCardOnLamp = 0x070d1a;
+const uint32_t kCardOnLamp = 0x0b1424;
 
 const char* scene_symbol(int scene) {
   switch (scene) {
