@@ -10,6 +10,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "gl/textured_quad.hpp"
+
 namespace aura {
 
 class DisplayGl {
@@ -38,8 +40,8 @@ class DisplayGl {
   uint8_t* buffer_;
   uint8_t* scratch_;
   bool gl_, frame_;
-  unsigned texture_, program_, vbo_;
-  int a_pos_, a_uv_, u_tex_;
+  TexturedQuad quad_;
+  unsigned texture_;
   void* display_; /* lv_display_t */
 };
 

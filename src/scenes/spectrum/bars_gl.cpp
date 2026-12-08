@@ -3,8 +3,8 @@
 
 #include <GLES2/gl2.h>
 #include <stddef.h>
-#include <string.h>
 
+#include "gl/shader.hpp"
 #include "nbt/app/log.hpp"
 
 namespace aura {
@@ -26,27 +26,11 @@ const char* const kFragment =
     "  gl_FragColor = v_colour;\n"
     "}\n";
 
-GLuint compile(GLenum type, const char* source) {
-  const GLuint s = glCreateShader(type);
-  if (!s) return 0;
-  glShaderSource(s, 1, &source, NULL);
-  glCompileShader(s);
-  GLint ok = 0;
-  glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
-  if (!ok) {
-    char log[256] = "";
-    glGetShaderInfoLog(s, sizeof(log), NULL, log);
-    nbt::app::log_info("spectrum: shader: %s", log);
-    glDeleteShader(s);
-    return 0;
-  }
-  return s;
-}
-
 }  // namespace
 
 BarsGl::BarsGl() : program_(0), vbo_(0), a_pos_(-1), a_colour_(-1) {
-  memset(vertices_, 0, sizeof(vertices_));
+  const BarVertex none = {0.0f, 0.0f, 0, 0, 0, 0};
+  for (size_t i = 0; i < kMaxBarVertices; ++i) vertices_[i] = none;
 }
 
 BarsGl::~BarsGl() {
@@ -54,27 +38,8 @@ BarsGl::~BarsGl() {
 }
 
 bool BarsGl::init() {
-  const GLuint vs = compile(GL_VERTEX_SHADER, kVertex);
-  const GLuint fs = compile(GL_FRAGMENT_SHADER, kFragment);
-  if (!vs || !fs) {
-    if (vs) glDeleteShader(vs);
-    if (fs) glDeleteShader(fs);
-    return false;
-  }
-  program_ = glCreateProgram();
-  glAttachShader(program_, vs);
-  glAttachShader(program_, fs);
-  glLinkProgram(program_);
-  glDeleteShader(vs);
-  glDeleteShader(fs);
-  GLint linked = 0;
-  glGetProgramiv(program_, GL_LINK_STATUS, &linked);
-  if (!linked) {
-    char log[256] = "";
-    glGetProgramInfoLog(program_, sizeof(log), NULL, log);
-    nbt::app::log_info("spectrum: the shader program does not link: %s", log);
-    return false;
-  }
+  program_ = link_program(kVertex, kFragment, "spectrum");
+  if (!program_) return false;
   a_pos_ = glGetAttribLocation(program_, "a_pos");
   a_colour_ = glGetAttribLocation(program_, "a_colour");
   if (a_pos_ < 0 || a_colour_ < 0) {

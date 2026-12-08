@@ -20,14 +20,6 @@ void flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map) {
   lv_display_flush_ready(disp);
 }
 
-const char* const kVertex =
-    "attribute vec2 a_pos;\n"
-    "attribute vec2 a_uv;\n"
-    "varying vec2 v_uv;\n"
-    "void main() {\n"
-    "  gl_Position = vec4(a_pos, 0.0, 1.0);\n"
-    "  v_uv = a_uv;\n"
-    "}\n";
 /* LVGL's ARGB8888 is B, G, R, A in memory: uploaded as RGBA, swizzled here. */
 const char* const kFragment =
     "precision mediump float;\n"
@@ -36,22 +28,6 @@ const char* const kFragment =
     "void main() {\n"
     "  gl_FragColor = texture2D(u_tex, v_uv).bgra;\n"
     "}\n";
-
-GLuint compile(GLenum type, const char* source) {
-  const GLuint s = glCreateShader(type);
-  glShaderSource(s, 1, &source, NULL);
-  glCompileShader(s);
-  GLint ok = 0;
-  glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
-  if (!ok) {
-    char log[256] = "";
-    glGetShaderInfoLog(s, sizeof(log), NULL, log);
-    nbt::app::log_info("display: shader: %s", log);
-    glDeleteShader(s);
-    return 0;
-  }
-  return s;
-}
 
 }  // namespace
 
@@ -64,11 +40,6 @@ DisplayGl::DisplayGl()
       gl_(false),
       frame_(false),
       texture_(0),
-      program_(0),
-      vbo_(0),
-      a_pos_(-1),
-      a_uv_(-1),
-      u_tex_(-1),
       display_(NULL) {}
 
 DisplayGl::~DisplayGl() {
@@ -98,47 +69,9 @@ bool DisplayGl::init(int width, int height, bool gl) {
   lv_display_set_flush_cb(disp, &flush_cb);
   if (!gl) return true;
 
-  const GLuint vs = compile(GL_VERTEX_SHADER, kVertex);
-  const GLuint fs = compile(GL_FRAGMENT_SHADER, kFragment);
-  if (!vs || !fs) return false;
-  program_ = glCreateProgram();
-  glAttachShader(program_, vs);
-  glAttachShader(program_, fs);
-  glLinkProgram(program_);
-  glDeleteShader(vs);
-  glDeleteShader(fs);
-  GLint linked = 0;
-  glGetProgramiv(program_, GL_LINK_STATUS, &linked);
-  if (!linked) {
-    nbt::app::log_info("display: the shader program does not link");
-    return false;
-  }
-  a_pos_ = glGetAttribLocation(program_, "a_pos");
-  a_uv_ = glGetAttribLocation(program_, "a_uv");
-  u_tex_ = glGetUniformLocation(program_, "u_tex");
-  /* A full-screen quad; the texture's first row at the top. */
-  const GLfloat quad[] = {-1, -1, 0, 1, 1, -1, 1, 1, -1, 1, 0, 0, 1, 1, 1, 0};
-  GLuint vbo = 0;
-  glGenBuffers(1, &vbo);
-  vbo_ = vbo;
-  glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-  glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
-  GLuint tex = 0;
-  glGenTextures(1, &tex);
-  texture_ = tex;
-  glBindTexture(GL_TEXTURE_2D, texture_);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-  const GLenum err = glGetError();
-  if (err != GL_NO_ERROR) {
-    nbt::app::log_info("display: texture %dx%d: GL error 0x%x", width, height, err);
-    return false;
-  }
-  return true;
+  if (!quad_.init(kFragment, "display")) return false;
+  texture_ = make_texture(width, height, NULL, false, "display");
+  return texture_ != 0;
 }
 
 void DisplayGl::flushed(int x1, int y1, int x2, int y2, bool last) {
@@ -174,39 +107,19 @@ bool DisplayGl::take_frame() {
 }
 
 void DisplayGl::draw(int vw, int vh) {
-  if (!gl_ || !program_) return;
+  if (!gl_) return;
   glViewport(0, 0, vw, vh);
-  glDisable(GL_DEPTH_TEST);
   /* LVGL's colours are not multiplied by their alpha. */
-  glEnable(GL_BLEND);
-  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-  glUseProgram(program_);
-  glActiveTexture(GL_TEXTURE0);
-  glBindTexture(GL_TEXTURE_2D, texture_);
-  glUniform1i(u_tex_, 0);
-  glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-  glEnableVertexAttribArray(static_cast<GLuint>(a_pos_));
-  glEnableVertexAttribArray(static_cast<GLuint>(a_uv_));
-  glVertexAttribPointer(static_cast<GLuint>(a_pos_), 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), 0);
-  glVertexAttribPointer(static_cast<GLuint>(a_uv_), 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat),
-                        reinterpret_cast<const void*>(2 * sizeof(GLfloat)));
-  glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-  glDisable(GL_BLEND);
+  quad_.draw(texture_, true);
 }
 
 void DisplayGl::shutdown() {
-  if (gl_) {
-    if (texture_) {
-      GLuint t = texture_;
-      glDeleteTextures(1, &t);
-    }
-    if (vbo_) {
-      GLuint b = vbo_;
-      glDeleteBuffers(1, &b);
-    }
-    if (program_) glDeleteProgram(program_);
+  if (texture_) {
+    GLuint t = texture_;
+    glDeleteTextures(1, &t);
   }
-  texture_ = vbo_ = program_ = 0;
+  texture_ = 0;
+  quad_.shutdown();
   if (display_) {
     lv_display_delete(static_cast<lv_display_t*>(display_));
     display_ = NULL;
