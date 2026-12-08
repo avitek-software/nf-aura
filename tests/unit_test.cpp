@@ -458,7 +458,7 @@ void a_card_is_a_round_cornered_surface_lit_from_its_top_left() {
   CHECK(top.r == side.r && top.g == side.g && top.b == side.b);
 }
 
-void the_chosen_card_adds_a_faint_light_over_its_lower_half() {
+void the_chosen_card_adds_a_line_at_its_foot_and_a_faint_light_over_its_lower_half() {
   current = __func__;
   enum { kW = 320, kH = 240 };
   static uint8_t plain[kW * kH * 4], chosen[kW * kH * 4];
@@ -472,12 +472,19 @@ void the_chosen_card_adds_a_faint_light_over_its_lower_half() {
       CHECK(p.r == c.r && p.g == c.g && p.b == c.b && p.a == c.a);
     }
   }
-  /* No line along the foot: the edge there is the edge of any card, and the
-   * light alone says which card is chosen. */
-  const Pixel foot_edge = pixel_at(chosen, kW, kW / 2, kH - 1),
-              any_edge = pixel_at(plain, kW, kW / 2, kH - 1);
-  CHECK(foot_edge.r == any_edge.r && foot_edge.g == any_edge.g && foot_edge.b == any_edge.b);
-  CHECK(foot_edge.a == 255);
+  /* A line in the car's colour along the foot: two pixels thin, the whole
+   * width of the card, round the corners with its shape. */
+  for (int x = 12; x < kW - 12; x += 37) {
+    const Pixel low = pixel_at(chosen, kW, x, kH - 1), high = pixel_at(chosen, kW, x, kH - 2);
+    CHECK(low.r == 0xe7 && low.g == 0x22 && low.b == 0x2e && low.a == 255);
+    CHECK(high.r == 0xe7 && high.g == 0x22 && high.b == 0x2e);
+  }
+  CHECK(pixel_at(chosen, kW, 12, kH - 1).r == 0xe7 &&
+        pixel_at(chosen, kW, kW - 13, kH - 1).r == 0xe7);
+  CHECK(pixel_at(chosen, kW, kW / 2, kH - 3).r < 0xa0); /* above it, only the light */
+  CHECK(pixel_at(chosen, kW, 3, kH - 3).r ==
+        0xe7); /* in a corner the line turns up with the edge */
+  CHECK(pixel_at(plain, kW, kW / 2, kH - 1).r < 60);
   /* The light: red rising from the foot, stronger the lower, and faint: the
    * surface stays dark under the text. */
   int previous = -1;
@@ -534,7 +541,7 @@ int main() {
   a_smaller_lamp_is_the_same_light_drawn_smaller();
   the_lamp_draws_nothing_into_no_picture();
   a_card_is_a_round_cornered_surface_lit_from_its_top_left();
-  the_chosen_card_adds_a_faint_light_over_its_lower_half();
+  the_chosen_card_adds_a_line_at_its_foot_and_a_faint_light_over_its_lower_half();
   a_card_draws_nothing_into_no_picture();
   an_unknown_theme_is_bmws();
   if (failures) {
