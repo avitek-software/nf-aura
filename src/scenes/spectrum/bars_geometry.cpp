@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "scenes/spectrum/bars_geometry.hpp"
 
+#include "core/colour.hpp"
+
 namespace aura {
 namespace {
 
@@ -10,26 +12,13 @@ const BarLayout kScene = {kBands, -0.90f, 0.90f,  -0.40f, 1.03f,
 
 const uint8_t kMirrorAlpha = 72;
 
-struct Rgb {
-  float r, g, b;
-};
-
 /* A bar's foot, its top when low, the pale blue a tall bar's top goes
  * towards, the peak marks, and the reflections. */
-const Rgb kFoot = {18.0f, 44.0f, 92.0f}, kTone = {77.0f, 140.0f, 255.0f};
+const Rgb kFoot = {18.0f, 44.0f, 92.0f};
 const Rgb kPale = {186.0f, 222.0f, 255.0f}, kMark = {219.0f, 234.0f, 254.0f};
 
-Rgb mix(const Rgb& a, const Rgb& b, float t) {
-  const Rgb c = {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t};
-  return c;
-}
-
-uint8_t byte(float v) {
-  return static_cast<uint8_t>(v < 0.0f ? 0.0f : (v > 255.0f ? 255.0f : v));
-}
-
 BarVertex vertex(float x, float y, const Rgb& c, uint8_t alpha) {
-  const BarVertex v = {x, y, byte(c.r), byte(c.g), byte(c.b), alpha};
+  const BarVertex v = {x, y, to_byte(c.r), to_byte(c.g), to_byte(c.b), alpha};
   return v;
 }
 
@@ -71,6 +60,7 @@ BarLayout box_layout(int count, float x0, float y0, float x1, float y1) {
 
 BarGeometry build_bars(const float* heights, const float* peaks, const BarLayout& layout,
                        bool reflections, BarVertex* out) {
+  const Rgb tone = rgb(kToneBlue);
   const float slot = (layout.right - layout.left) / static_cast<float>(layout.count);
   const float inset = slot * (1.0f - layout.bar_share) * 0.5f;
   BarVertex* v = out;
@@ -81,7 +71,7 @@ BarGeometry build_bars(const float* heights, const float* peaks, const BarLayout
     const float h = heights[i];
     /* Deep at the foot; the taller the bar, the paler its top. */
     v = quad(v, x0, layout.base, x1, layout.base + h * layout.full_height, kFoot, 255,
-             mix(kTone, kPale, 0.5f * h), 255);
+             mix(tone, kPale, 0.5f * h), 255);
   }
   for (int i = 0; i < layout.count; ++i) {
     const float x0 = layout.left + slot * static_cast<float>(i) + inset;
@@ -96,15 +86,11 @@ BarGeometry build_bars(const float* heights, const float* peaks, const BarLayout
     const float x0 = layout.left + slot * static_cast<float>(i) + inset;
     const float x1 = x0 + slot * layout.bar_share;
     const float top = layout.base - layout.mirror_gap;
-    v = quad(v, x0, top - heights[i] * layout.full_height * layout.mirror_share, x1, top, kTone, 0,
-             kTone, kMirrorAlpha);
+    v = quad(v, x0, top - heights[i] * layout.full_height * layout.mirror_share, x1, top, tone, 0,
+             tone, kMirrorAlpha);
   }
   g.reflection = static_cast<size_t>(v - out) - g.opaque;
   return g;
-}
-
-BarGeometry build_bars(const Bars& bars, bool reflections, BarVertex* out) {
-  return build_bars(bars.heights(), bars.peaks(), kScene, reflections, out);
 }
 
 }  // namespace aura

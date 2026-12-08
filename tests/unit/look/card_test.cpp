@@ -86,6 +86,25 @@ void the_chosen_card_adds_a_line_at_its_foot_and_a_faint_light_over_its_lower_ha
   CHECK(pixel_at(chosen, kW, 0, kH - 1).a == 0 && pixel_at(chosen, kW, 1, kH - 2).a < 255);
 }
 
+void a_cards_edge_is_its_tone_over_the_edge_line() {
+  check::current = __func__;
+  enum { kW = 64, kH = 48 };
+  static uint8_t blue[kW * kH * 4], green[kW * kH * 4];
+  aura::card_pixels(kW, kH, 0x4d8cff, 0xe7222e, false, blue);
+  aura::card_pixels(kW, kH, 0x00ff00, 0xe7222e, false, green);
+  /* The edge line is 34, 56, 90 and takes 42 hundredths of the tone:
+   * with 77, 140, 255 that is 52.06, 91.28, 159.3. */
+  const Pixel edge = pixel_at(blue, kW, 0, kH / 2);
+  CHECK(edge.r == 52 && edge.g == 91 && edge.b == 159);
+  /* With 0, 255, 0: 19.72, 139.58, 52.2. */
+  const Pixel other = pixel_at(green, kW, 0, kH / 2);
+  CHECK(other.r == 20 && other.g == 140 && other.b == 52);
+  /* The tone is the edge's alone: the surface inside is the same card. */
+  const Pixel in_blue = pixel_at(blue, kW, kW / 2, kH / 2),
+              in_green = pixel_at(green, kW, kW / 2, kH / 2);
+  CHECK(in_blue.r == in_green.r && in_blue.g == in_green.g && in_blue.b == in_green.b);
+}
+
 void a_card_draws_nothing_into_no_picture() {
   check::current = __func__;
   uint8_t one[4] = {1, 2, 3, 4};
@@ -97,6 +116,7 @@ void a_card_draws_nothing_into_no_picture() {
 }  // namespace
 
 void run_look_card_tests() {
+  a_cards_edge_is_its_tone_over_the_edge_line();
   a_card_is_a_round_cornered_surface_lit_from_its_top_left();
   the_chosen_card_adds_a_line_at_its_foot_and_a_faint_light_over_its_lower_half();
   a_card_draws_nothing_into_no_picture();

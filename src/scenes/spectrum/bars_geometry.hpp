@@ -47,11 +47,10 @@ const BarLayout& scene_layout();
  * (x1, y1): the same bars in small, for a card. */
 BarLayout box_layout(int count, float x0, float y0, float x1, float y1);
 
-/* Fills `out` with `layout.count` bars (kMaxBarVertices fit the scene's). */
+/* Fills `out` with `layout.count` bars, `heights` and `peaks` from 0 to 1 each
+ * (kMaxBarVertices fit the scene's row). */
 BarGeometry build_bars(const float* heights, const float* peaks, const BarLayout& layout,
                        bool reflections, BarVertex* out);
-/* The scene's bars. */
-BarGeometry build_bars(const Bars& bars, bool reflections, BarVertex* out);
 
 }  // namespace aura
 

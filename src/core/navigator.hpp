@@ -43,8 +43,6 @@ class Navigator {
   bool take_mic_toggle();
   /* True once after a push on a scene that is not made yet. */
   bool take_refused();
-  /* Bumped by every change a screen must redraw for. */
-  unsigned revision() const { return revision_; }
 
  private:
   void show_panel();
@@ -55,7 +53,6 @@ class Navigator {
   uint32_t welcome_ms_;
   uint32_t panel_ms_;
   bool mic_toggle_, refused_;
-  unsigned revision_;
 };
 
 }  // namespace aura

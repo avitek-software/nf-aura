@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "core/audio_source.hpp"
 
+#include "core/numbers.hpp"
+
 namespace aura {
 namespace {
 
-const uint32_t kMaxStepMs = 250; /* a pause is not a long step */
-const uint32_t kDriftMs = 140;   /* how often the bands pick new targets */
+const uint32_t kDriftMs = 140; /* how often the bands pick new targets */
 const float kKickFallPerMs = 1.0f / 260.0f;
 const float kFollowPerMs = 1.0f / 90.0f;
-
-float clamp01(float v) {
-  return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-}
 
 }  // namespace
 
@@ -34,7 +31,7 @@ float DemoSource::unit() {
 }
 
 void DemoSource::step(uint32_t dt_ms, Levels* out) {
-  if (dt_ms > kMaxStepMs) dt_ms = kMaxStepMs;
+  dt_ms = capped_step(dt_ms);
   const float dt = static_cast<float>(dt_ms);
 
   beat_ms_ += dt_ms;

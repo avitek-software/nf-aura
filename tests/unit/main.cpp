@@ -11,7 +11,9 @@ const char* current = "";
 }  // namespace check
 
 void run_core_audio_source_tests();
+void run_core_colour_tests();
 void run_core_navigator_tests();
+void run_core_numbers_tests();
 void run_core_quality_tests();
 void run_core_theme_tests();
 void run_look_card_tests();
@@ -22,7 +24,9 @@ void run_scenes_spectrum_preview_tests();
 
 int main() {
   run_core_audio_source_tests();
+  run_core_colour_tests();
   run_core_navigator_tests();
+  run_core_numbers_tests();
   run_core_quality_tests();
   run_core_theme_tests();
   run_look_card_tests();

@@ -53,6 +53,41 @@ void demo_survives_a_pause_and_a_zero_step() {
   for (int i = 0; i < aura::kBands; ++i) CHECK(l.band[i] >= 0.0f && l.band[i] <= 1.0f);
 }
 
+void a_pause_is_one_step_of_a_quarter_second() {
+  check::current = __func__;
+  aura::DemoSource paused(9), stepped(9);
+  aura::Levels a, b;
+  for (int frame = 0; frame < 40; ++frame) {
+    paused.step(33, &a);
+    stepped.step(33, &b);
+  }
+  paused.step(120000, &a); /* two minutes behind iDrive */
+  stepped.step(250, &b);
+  CHECK(!memcmp(&a, &b, sizeof(a)));
+  paused.step(251, &a); /* the first step that is cut */
+  stepped.step(250, &b);
+  CHECK(!memcmp(&a, &b, sizeof(a)));
+  for (int frame = 0; frame < 40; ++frame) { /* and they stay together */
+    paused.step(33, &a);
+    stepped.step(33, &b);
+    CHECK(!memcmp(&a, &b, sizeof(a)));
+  }
+}
+
+void a_seed_of_zero_is_a_signal_too() {
+  check::current = __func__;
+  /* The generator's state must not be 0, or it stays 0 for good. */
+  aura::DemoSource zero(0);
+  aura::Levels l;
+  float lowest = 1.0f, highest = 0.0f;
+  for (int frame = 0; frame < 600; ++frame) {
+    zero.step(33, &l);
+    if (l.band[8] < lowest) lowest = l.band[8];
+    if (l.band[8] > highest) highest = l.band[8];
+  }
+  CHECK(highest - lowest > 0.1f);
+}
+
 void the_source_is_the_demo_until_the_microphone_has_levels() {
   check::current = __func__;
   aura::AudioSource source(5);
@@ -84,5 +119,7 @@ void run_core_audio_source_tests() {
   demo_is_the_same_for_the_same_seed();
   demo_stays_in_range_and_moves();
   demo_survives_a_pause_and_a_zero_step();
+  a_pause_is_one_step_of_a_quarter_second();
+  a_seed_of_zero_is_a_signal_too();
   the_source_is_the_demo_until_the_microphone_has_levels();
 }

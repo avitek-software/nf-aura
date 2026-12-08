@@ -3,12 +3,11 @@
 
 #include <math.h>
 
+#include "core/colour.hpp"
+#include "core/numbers.hpp"
+
 namespace aura {
 namespace {
-
-struct Rgb {
-  float r, g, b;
-};
 
 const float kRadius = 10.0f;   /* of the corners, in pixels */
 const float kLineThick = 2.0f; /* the chosen card's line along its foot */
@@ -17,36 +16,15 @@ const float kEdge = 1.0f;      /* the edge all round */
 /* The surface, from the top down, and the light on it from its top left. */
 const Rgb kTop = {18.0f, 32.0f, 54.0f}, kLow = {11.0f, 21.0f, 39.0f}, kFoot = {9.0f, 18.0f, 34.0f};
 const float kLowAt = 0.60f;
-const Rgb kLight = {56.0f, 189.0f, 248.0f};
 const float kLightX = 0.30f, kLightY = -0.20f, kLightRx = 1.20f, kLightRy = 0.70f;
 const float kLightStrength = 33.0f / 255.0f, kLightEnd = 0.60f;
 /* The line the edge is drawn over, and how much of the tone it takes. */
 const Rgb kEdgeGround = {34.0f, 56.0f, 90.0f};
 const float kEdgeTone = 0.42f;
 /* The row just under the top edge catches the light. */
-const Rgb kSheen = {224.0f, 242.0f, 254.0f};
 const float kSheenStrength = 33.0f / 255.0f;
 /* The chosen card's light: from the middle of its foot, over its lower half. */
 const float kGlowRx = 0.70f, kGlowRy = 0.50f, kGlowStrength = 0.34f;
-
-Rgb rgb(uint32_t colour) {
-  const Rgb c = {static_cast<float>((colour >> 16) & 0xff),
-                 static_cast<float>((colour >> 8) & 0xff), static_cast<float>(colour & 0xff)};
-  return c;
-}
-
-Rgb mix(const Rgb& a, const Rgb& b, float t) {
-  const Rgb c = {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t};
-  return c;
-}
-
-float clamp01(float v) {
-  return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-}
-
-uint8_t byte(float v) {
-  return static_cast<uint8_t>(v < 0.0f ? 0.0f : (v > 255.0f ? 255.0f : v + 0.5f));
-}
 
 /* How far inside the round-cornered card the point is, in pixels; negative
  * outside it. */
@@ -77,13 +55,14 @@ void card_pixels(int width, int height, uint32_t tone, uint32_t chosen, bool is_
 
       const float lx = (x - kLightX) / kLightRx, ly = (y - kLightY) / kLightRy;
       const float lt = sqrtf(lx * lx + ly * ly);
-      Rgb c = mix(ground, kLight, lt < kLightEnd ? kLightStrength * (1.0f - lt / kLightEnd) : 0.0f);
+      Rgb c =
+          mix(ground, kSkyBlue, lt < kLightEnd ? kLightStrength * (1.0f - lt / kLightEnd) : 0.0f);
       if (is_chosen) {
         const float gx = (x - 0.5f) / kGlowRx, gy = (y - 1.0f) / kGlowRy;
         const float gt = sqrtf(gx * gx + gy * gy);
         c = mix(c, chosen_colour, gt < 1.0f ? kGlowStrength * (1.0f - gt) : 0.0f);
       }
-      if (py > kEdge && py < kEdge + 1.0f && in >= kEdge) c = mix(c, kSheen, kSheenStrength);
+      if (py > kEdge && py < kEdge + 1.0f && in >= kEdge) c = mix(c, kPaleBlue, kSheenStrength);
       if (in < kEdge) c = edge;
 
       /* The line: the edge of the foot, thickened. Along the straight foot it
@@ -96,10 +75,10 @@ void card_pixels(int width, int height, uint32_t tone, uint32_t chosen, bool is_
       }
 
       uint8_t* p = rgba + (static_cast<long>(row) * width + column) * 4;
-      p[0] = byte(c.r);
-      p[1] = byte(c.g);
-      p[2] = byte(c.b);
-      p[3] = byte(clamp01(in + 0.5f) * 255.0f);
+      p[0] = to_byte(c.r + 0.5f);
+      p[1] = to_byte(c.g + 0.5f);
+      p[2] = to_byte(c.b + 0.5f);
+      p[3] = to_byte(clamp01(in + 0.5f) * 255.0f + 0.5f);
     }
   }
 }

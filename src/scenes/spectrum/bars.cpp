@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "scenes/spectrum/bars.hpp"
 
+#include "core/numbers.hpp"
+
 namespace aura {
 namespace {
 
 const float kFallPerMs = 1.5f / 1000.0f; /* a full bar is down in two thirds of a second */
 const float kPeakFallPerMs = 0.6f / 1000.0f;
 const uint32_t kPeakHoldMs = 600;
-const uint32_t kMaxStepMs = 250;
 
 }  // namespace
 
@@ -19,13 +20,12 @@ Bars::Bars() {
 }
 
 void Bars::step(const Levels& levels, uint32_t dt_ms) {
-  if (dt_ms > kMaxStepMs) dt_ms = kMaxStepMs;
+  dt_ms = capped_step(dt_ms);
   const float dt = static_cast<float>(dt_ms);
   for (int i = 0; i < kBands; ++i) {
-    float level = levels.band[i];
-    /* A level that is not a number between 0 and 1 draws nothing. */
-    if (!(level >= 0.0f)) level = 0.0f;
-    if (level > 1.0f) level = 1.0f;
+    /* A level outside 0 to 1 draws as the nearest it can be; one that is no
+     * number as none. */
+    const float level = clamp01(levels.band[i]);
 
     float h = height_[i] - dt * kFallPerMs;
     if (h < level) h = level;

@@ -42,20 +42,24 @@ void a_peak_holds_then_falls_and_never_goes_under_its_bar() {
   CHECK(near(bars.peak(3), 0.2f));
 }
 
-void a_level_that_is_not_a_level_draws_nothing_wrong() {
+void a_level_that_is_not_a_level_draws_as_the_nearest_it_can_be() {
   check::current = __func__;
   aura::Bars bars;
+  bars.step(flat(0.5f), 33); /* every bar at a half, so a wrong level shows */
   aura::Levels l = flat(0.5f);
   l.band[0] = -3.0f;
   l.band[1] = 7.0f;
   l.band[2] = nanf("");
   l.band[3] = INFINITY;
-  bars.step(l, 33);
-  CHECK(near(bars.height(0), 0.0f));
+  l.band[4] = -INFINITY;
+  bars.step(l, 100); /* 1.5 a second: a bar with no level is 0.15 down */
+  CHECK(near(bars.height(0), 0.35f));
   CHECK(near(bars.height(1), 1.0f));
-  CHECK(near(bars.height(2), 0.0f));
+  CHECK(near(bars.height(2), 0.35f)); /* no number: no level */
   CHECK(near(bars.height(3), 1.0f));
-  CHECK(near(bars.height(4), 0.5f));
+  CHECK(near(bars.height(4), 0.35f));
+  CHECK(near(bars.height(5), 0.5f));
+  for (int i = 0; i < 6; ++i) CHECK(bars.peak(i) >= bars.height(i) && bars.peak(i) <= 1.0f);
 }
 
 }  // namespace
@@ -63,5 +67,5 @@ void a_level_that_is_not_a_level_draws_nothing_wrong() {
 void run_scenes_spectrum_bars_tests() {
   a_bar_jumps_up_and_falls_steadily();
   a_peak_holds_then_falls_and_never_goes_under_its_bar();
-  a_level_that_is_not_a_level_draws_nothing_wrong();
+  a_level_that_is_not_a_level_draws_as_the_nearest_it_can_be();
 }

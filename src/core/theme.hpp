@@ -11,11 +11,9 @@ namespace aura {
 struct Theme {
   const char* name;
   uint32_t background; /* 0xRRGGBB */
-  uint32_t card;
   uint32_t text;
   uint32_t dim;
   uint32_t accent;
-  uint32_t accent_deep;
 };
 
 /* The theme named `name`; BMW's for NULL or a name it does not know. */
