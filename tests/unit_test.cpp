@@ -473,7 +473,8 @@ void the_chosen_card_adds_a_line_at_its_foot_and_a_faint_light_over_its_lower_ha
     }
   }
   /* A line in the car's colour along the foot: two pixels thin, the whole
-   * width of the card, round the corners with its shape. */
+   * straight width of the card, then fading out round each lower corner and
+   * gone by the middle of its curve. */
   for (int x = 12; x < kW - 12; x += 37) {
     const Pixel low = pixel_at(chosen, kW, x, kH - 1), high = pixel_at(chosen, kW, x, kH - 2);
     CHECK(low.r == 0xe7 && low.g == 0x22 && low.b == 0x2e && low.a == 255);
@@ -482,8 +483,13 @@ void the_chosen_card_adds_a_line_at_its_foot_and_a_faint_light_over_its_lower_ha
   CHECK(pixel_at(chosen, kW, 12, kH - 1).r == 0xe7 &&
         pixel_at(chosen, kW, kW - 13, kH - 1).r == 0xe7);
   CHECK(pixel_at(chosen, kW, kW / 2, kH - 3).r < 0xa0); /* above it, only the light */
-  CHECK(pixel_at(chosen, kW, 3, kH - 3).r ==
-        0xe7); /* in a corner the line turns up with the edge */
+  const int edge_red = pixel_at(plain, kW, 0, kH / 2).r;
+  const int fading = pixel_at(chosen, kW, 7, kH - 1).r; /* a quarter of the way round the corner */
+  CHECK(fading > edge_red + 40 && fading < 0xe7 - 20);
+  CHECK(pixel_at(chosen, kW, kW - 8, kH - 1).r == fading); /* the same at the other corner */
+  CHECK(pixel_at(chosen, kW, 2, kH - 4).r <
+        edge_red + 30); /* at the middle of the curve: the edge again */
+  CHECK(pixel_at(chosen, kW, 0, kH - 9).r == edge_red); /* and up the side, only the edge */
   CHECK(pixel_at(plain, kW, kW / 2, kH - 1).r < 60);
   /* The light: red rising from the foot, stronger the lower, and faint: the
    * surface stays dark under the text. */

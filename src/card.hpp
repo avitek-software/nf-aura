@@ -2,8 +2,8 @@
 /* A scene's card in the list, as a picture made once: a raised night-blue
  * surface with a little blue light from its top left, a thin edge in the
  * card's tone and round corners. The chosen card has, as well, a thin line in
- * the car's colour along the whole of its foot and a faint light of that
- * colour rising from it over the lower half. */
+ * the car's colour along its foot, fading out round the lower corners, and a
+ * faint light of that colour rising from it over the lower half. */
 #ifndef AURA_CARD_HPP
 #define AURA_CARD_HPP
 

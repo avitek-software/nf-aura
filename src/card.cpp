@@ -86,8 +86,14 @@ void card_pixels(int width, int height, uint32_t tone, uint32_t chosen, bool is_
       if (py > kEdge && py < kEdge + 1.0f && in >= kEdge) c = mix(c, kSheen, kSheenStrength);
       if (in < kEdge) c = edge;
 
-      /* The line: the edge of the foot, thickened, round both lower corners. */
-      if (is_chosen && in < kLineThick && py > h - kRadius) c = chosen_colour;
+      /* The line: the edge of the foot, thickened. Along the straight foot it
+       * is the colour itself; round each lower corner it fades into the edge
+       * and is gone by the middle of the curve. */
+      if (is_chosen && in < kLineThick && py > h - kRadius) {
+        const float across =
+            px < kRadius ? kRadius - px : (px > w - kRadius ? px - (w - kRadius) : 0.0f);
+        c = mix(c, chosen_colour, clamp01(1.0f - across / (py - (h - kRadius))));
+      }
 
       uint8_t* p = rgba + (static_cast<long>(row) * width + column) * 4;
       p[0] = byte(c.r);
