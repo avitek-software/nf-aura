@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "ui.hpp"
 
+#include <stdlib.h>
 #include <string.h>
+
+#include "card.hpp"
 
 #include "lvgl.h"
 #include "nbt/app/log.hpp"
@@ -38,8 +41,42 @@ lv_obj_t* text(lv_obj_t* parent, const char* string, const lv_font_t* font, uint
   return label;
 }
 
-/* A card on the list's blue backdrop: night blue, and the light shows through. */
-const uint32_t kCardOnLamp = 0x0b1424;
+/* The tone of a card's edge and of the strip at its top. */
+const uint32_t kCardTone = 0x4d8cff;
+
+/* A card's picture (card.hpp) as an LVGL image; NULL without memory. LVGL's
+ * ARGB8888 is B, G, R, A in memory. */
+lv_image_dsc_t* card_image(int width, int height, uint32_t chosen, bool is_chosen) {
+  const size_t size = static_cast<size_t>(width) * static_cast<size_t>(height) * 4;
+  lv_image_dsc_t* image = static_cast<lv_image_dsc_t*>(calloc(1, sizeof(lv_image_dsc_t)));
+  uint8_t* pixels = static_cast<uint8_t*>(malloc(size));
+  if (!image || !pixels) {
+    free(image);
+    free(pixels);
+    return NULL;
+  }
+  card_pixels(width, height, kCardTone, chosen, is_chosen, pixels);
+  for (size_t i = 0; i < size; i += 4) {
+    const uint8_t red = pixels[i];
+    pixels[i] = pixels[i + 2];
+    pixels[i + 2] = red;
+  }
+  image->header.magic = LV_IMAGE_HEADER_MAGIC;
+  image->header.cf = LV_COLOR_FORMAT_ARGB8888;
+  image->header.w = static_cast<uint32_t>(width);
+  image->header.h = static_cast<uint32_t>(height);
+  image->header.stride = static_cast<uint32_t>(width) * 4;
+  image->data_size = static_cast<uint32_t>(size);
+  image->data = pixels;
+  return image;
+}
+
+void free_image(void* p) {
+  lv_image_dsc_t* image = static_cast<lv_image_dsc_t*>(p);
+  if (!image) return;
+  free(const_cast<uint8_t*>(image->data));
+  free(image);
+}
 
 const char* scene_symbol(int scene) {
   switch (scene) {
@@ -74,6 +111,8 @@ Ui::Ui()
       shown_once_(false),
       welcome_(NULL),
       list_(NULL),
+      card_plain_(NULL),
+      card_chosen_(NULL),
       panel_(NULL),
       back_(NULL),
       back_mark_(NULL),
@@ -83,6 +122,11 @@ Ui::Ui()
       fps_(NULL) {
   memset(&shown_, 0, sizeof(shown_));
   for (int i = 0; i < kSceneCount; ++i) cards_[i] = NULL;
+}
+
+Ui::~Ui() {
+  free_image(card_plain_);
+  free_image(card_chosen_);
 }
 
 bool Ui::init(int width, int height, const Theme& theme) {
@@ -124,13 +168,13 @@ bool Ui::init(int width, int height, const Theme& theme) {
   lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_column(row, margin / 2, 0);
+  card_plain_ = card_image(width / 4, height / 2, theme.accent, false);
+  card_chosen_ = card_image(width / 4, height / 2, theme.accent, true);
+  if (!card_plain_ || !card_chosen_) return false;
   for (int i = 0; i < kSceneCount; ++i) {
     lv_obj_t* card = box(row, width / 4, height / 2);
     if (!card) return false;
     cards_[i] = card;
-    lv_obj_set_style_radius(card, 6, 0);
-    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_side(card, LV_BORDER_SIDE_BOTTOM, 0);
     const SceneInfo& info = scene_info(i);
     const uint32_t ink = info.available ? theme.text : theme.dim;
     lv_obj_t* symbol = text(card, scene_symbol(i), &lv_font_montserrat_48, ink);
@@ -184,13 +228,9 @@ bool Ui::init(int width, int height, const Theme& theme) {
 }
 
 void Ui::style_card(int scene, bool selected) {
-  lv_obj_t* card = obj(cards_[scene]);
-  /* The chosen card: lit, with the car's colour under it, as iDrive's own
-   * tiles are. */
-  lv_obj_set_style_bg_color(card, lv_color_hex(selected ? theme_->accent_deep : kCardOnLamp), 0);
-  lv_obj_set_style_bg_opa(card, selected ? LV_OPA_COVER : LV_OPA_70, 0);
-  lv_obj_set_style_border_width(card, selected ? 5 : 0, 0);
-  lv_obj_set_style_border_color(card, lv_color_hex(theme_->accent), 0);
+  /* The whole look is the picture: the surface, its edge, and for the chosen
+   * card the line at its foot and the light over it. */
+  lv_obj_set_style_bg_image_src(obj(cards_[scene]), selected ? card_chosen_ : card_plain_, 0);
 }
 
 void Ui::show(const UiState& state) {

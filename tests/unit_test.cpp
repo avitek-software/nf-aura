@@ -8,6 +8,7 @@
 
 #include "audio_source.hpp"
 #include "bars.hpp"
+#include "card.hpp"
 #include "lamp.hpp"
 #include "navigator.hpp"
 #include "quality.hpp"
@@ -397,6 +398,81 @@ void the_lamp_draws_nothing_into_no_picture() {
   CHECK(one[3] == 255);
 }
 
+/* --- The cards of the list --- */
+
+void a_card_is_a_round_cornered_surface_lit_from_its_top_left() {
+  current = __func__;
+  enum { kW = 320, kH = 240 };
+  static uint8_t a[kW * kH * 4], b[kW * kH * 4];
+  aura::card_pixels(kW, kH, 0x4d8cff, 0xe7222e, false, a);
+  aura::card_pixels(kW, kH, 0x4d8cff, 0xe7222e, false, b);
+  CHECK(!memcmp(a, b, sizeof(a)));
+
+  /* Round corners: nothing at the four corners, all of it inside and along
+   * the middle of each side. */
+  CHECK(pixel_at(a, kW, 0, 0).a == 0 && pixel_at(a, kW, kW - 1, 0).a == 0);
+  CHECK(pixel_at(a, kW, 0, kH - 1).a == 0 && pixel_at(a, kW, kW - 1, kH - 1).a == 0);
+  CHECK(pixel_at(a, kW, kW / 2, 0).a == 255 && pixel_at(a, kW, 0, kH / 2).a == 255);
+  CHECK(pixel_at(a, kW, 12, 12).a == 255 && pixel_at(a, kW, kW / 2, kH / 2).a == 255);
+
+  /* The surface: night blue, lighter at the top than at the foot, and a
+   * little lighter still towards the top left, where its light comes from. */
+  const Pixel top_left = pixel_at(a, kW, kW * 3 / 10, 8), top_right = pixel_at(a, kW, kW - 20, 8);
+  const Pixel foot = pixel_at(a, kW, kW / 2, kH - 12);
+  CHECK(top_left.b > top_left.r + 20);
+  CHECK(top_left.b > foot.b + 10 && top_left.b > top_right.b);
+  CHECK(foot.r <= 12 && foot.g <= 22 && foot.b <= 38); /* #091222, near enough */
+
+  /* The edge all round is in the card's tone, bluer and brighter than the
+   * surface beside it; the strip at the top, set in from the corners, is the
+   * tone itself. */
+  const Pixel side = pixel_at(a, kW, 0, kH / 2), beside = pixel_at(a, kW, 3, kH / 2);
+  CHECK(side.b > beside.b + 30);
+  const Pixel strip = pixel_at(a, kW, kW / 2, 0), past_strip = pixel_at(a, kW, 11, 0);
+  CHECK(strip.r == 0x4d && strip.g == 0x8c && strip.b == 0xff);
+  CHECK(past_strip.b < 0xff);
+}
+
+void the_chosen_card_adds_a_line_at_its_foot_and_a_faint_light_over_its_lower_half() {
+  current = __func__;
+  enum { kW = 320, kH = 240 };
+  static uint8_t plain[kW * kH * 4], chosen[kW * kH * 4];
+  aura::card_pixels(kW, kH, 0x4d8cff, 0xe7222e, false, plain);
+  aura::card_pixels(kW, kH, 0x4d8cff, 0xe7222e, true, chosen);
+
+  /* The upper half is the same card. */
+  for (int y = 0; y < kH / 2 - 1; y += 7) {
+    for (int x = 0; x < kW; x += 9) {
+      const Pixel p = pixel_at(plain, kW, x, y), c = pixel_at(chosen, kW, x, y);
+      CHECK(p.r == c.r && p.g == c.g && p.b == c.b && p.a == c.a);
+    }
+  }
+  /* The line along the foot is the car's colour itself. */
+  const Pixel line = pixel_at(chosen, kW, kW / 2, kH - 2);
+  CHECK(line.r == 0xe7 && line.g == 0x22 && line.b == 0x2e && line.a == 255);
+  CHECK(pixel_at(plain, kW, kW / 2, kH - 2).r < 60);
+  /* The light: red rising from the foot, stronger the lower, and faint: the
+   * surface stays dark under the text. */
+  int previous = -1;
+  for (int y = kH / 2 + 4; y < kH - 8; y += 8) {
+    const int more = pixel_at(chosen, kW, kW / 2, y).r - pixel_at(plain, kW, kW / 2, y).r;
+    CHECK(more >= previous);
+    previous = more;
+  }
+  CHECK(previous >= 25 && previous <= 90);
+  CHECK(pixel_at(chosen, kW, kW / 2, kH * 3 / 4).r < 80);
+  /* The same shape: chosen or not, the corners are the same. */
+  CHECK(pixel_at(chosen, kW, 0, kH - 1).a == 0 && pixel_at(chosen, kW, 1, kH - 2).a < 255);
+}
+
+void a_card_draws_nothing_into_no_picture() {
+  current = __func__;
+  uint8_t one[4] = {1, 2, 3, 4};
+  aura::card_pixels(0, 9, 0, 0, true, one);
+  aura::card_pixels(9, 0, 0, 0, true, one);
+  CHECK(one[0] == 1 && one[3] == 4);
+}
+
 /* --- The themes --- */
 
 void an_unknown_theme_is_bmws() {
@@ -429,6 +505,9 @@ int main() {
   the_lamp_is_a_blue_light_from_above_on_a_night_ground();
   a_smaller_lamp_is_the_same_light_drawn_smaller();
   the_lamp_draws_nothing_into_no_picture();
+  a_card_is_a_round_cornered_surface_lit_from_its_top_left();
+  the_chosen_card_adds_a_line_at_its_foot_and_a_faint_light_over_its_lower_half();
+  a_card_draws_nothing_into_no_picture();
   an_unknown_theme_is_bmws();
   if (failures) {
     fprintf(stderr, "%d check(s) failed\n", failures);

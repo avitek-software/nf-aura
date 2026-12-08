@@ -27,6 +27,7 @@ void install_lvgl_log();
 class Ui {
  public:
   Ui();
+  ~Ui();
   /* Builds the panels on LVGL's display (display_gl.hpp), `width` x `height`. */
   bool init(int width, int height, const Theme& theme);
   /* Redraws only what differs from the state last shown. */
@@ -44,6 +45,8 @@ class Ui {
   void* welcome_; /* lv_obj_t, as all below */
   void* list_;
   void* cards_[kSceneCount];
+  void* card_plain_; /* lv_image_dsc_t: a card's picture, and the chosen card's */
+  void* card_chosen_;
   void* panel_;
   void* back_;
   void* back_mark_;

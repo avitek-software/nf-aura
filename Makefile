@@ -62,7 +62,7 @@ LVGL_DEFS := -DLV_CONF_INCLUDE_SIMPLE -Isrc -I$(LVGL_PATH)
 
 # --- Our sources ---
 # The logic (no window, no LVGL, no SDK): what tests/unit_test.cpp links.
-LOGIC_SRC := src/audio_source.cpp src/bars.cpp src/bars_geometry.cpp src/lamp.cpp src/navigator.cpp src/quality.cpp src/theme.cpp
+LOGIC_SRC := src/audio_source.cpp src/bars.cpp src/bars_geometry.cpp src/card.cpp src/lamp.cpp src/navigator.cpp src/quality.cpp src/theme.cpp
 APP_SRC := $(LOGIC_SRC) src/backdrop.cpp src/display_gl.cpp src/scene_bars.cpp src/ui.cpp src/main.cpp
 APP_INC := $(NBT_SDK_INC) -Isrc -isystem $(LVGL_PATH) -DLV_CONF_INCLUDE_SIMPLE
 APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -Wdouble-promotion -fno-exceptions -fno-rtti $(CXXFLAGS)
