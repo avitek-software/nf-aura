@@ -24,17 +24,18 @@ struct Light {
 };
 
 /* Laid one over the other in this order: the pale core first, the wide wash
- * of blue last. */
+ * of blue last. Two thirds of the size they had at first: a light at the top
+ * of the picture, not one that fills it. */
 const Light kLights[] = {
-    {0.34f, 0.00f, 0.30f, 0.36f, {191.0f, 219.0f, 254.0f}, 16.0f / 255.0f, 0.0f, 0.70f, 0.70f},
-    {0.34f, -0.08f, 0.46f, 0.80f, {37.0f, 99.0f, 235.0f}, 40.0f / 255.0f, 0.0f, 0.70f, 0.70f},
+    {0.34f, 0.00f, 0.20f, 0.24f, {224.0f, 242.0f, 254.0f}, 20.0f / 255.0f, 0.0f, 0.70f, 0.70f},
+    {0.34f, -0.08f, 0.31f, 0.53f, {56.0f, 189.0f, 248.0f}, 36.0f / 255.0f, 0.0f, 0.70f, 0.70f},
     {0.45f,
      -0.12f,
-     0.90f,
-     1.15f,
-     {29.0f, 78.0f, 216.0f},
-     56.0f / 255.0f,
-     20.0f / 255.0f,
+     0.60f,
+     0.77f,
+     {56.0f, 189.0f, 248.0f},
+     61.0f / 255.0f,
+     23.0f / 255.0f,
      0.45f,
      0.80f},
 };
