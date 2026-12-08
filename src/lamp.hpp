@@ -9,9 +9,14 @@
 
 namespace aura {
 
-/* Fills `rgba` (width * height * 4 bytes, the top row first, opaque). A little
- * noise, the same every time, keeps the slow gradients from banding. */
-void lamp_pixels(int width, int height, uint8_t* rgba);
+/* The light's size in the list: two thirds of the one it was drawn at. */
+const float kLampScale = 2.0f / 3.0f;
+
+/* Fills `rgba` (width * height * 4 bytes, the top row first, opaque) with the
+ * ground and the light at `scale` times its size: the whole light, its three
+ * ellipses and the distances between them, about its middle at the top. A
+ * little noise, the same every time, keeps the slow gradients from banding. */
+void lamp_pixels(int width, int height, float scale, uint8_t* rgba);
 
 }  // namespace aura
 

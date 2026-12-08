@@ -96,7 +96,7 @@ bool Backdrop::init(int width, int height) {
     nbt::app::log_info("backdrop: no memory for %dx%d", w, h);
     return false;
   }
-  lamp_pixels(w, h, pixels);
+  lamp_pixels(w, h, kLampScale, pixels);
   GLuint tex = 0;
   glGenTextures(1, &tex);
   texture_ = tex;
