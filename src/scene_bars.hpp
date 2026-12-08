@@ -16,6 +16,9 @@ class SceneBars {
   bool init();
   /* Draws over what the caller drew behind (the backdrop). Blending is off again afterwards. */
   void draw(const Bars& bars, bool reflections);
+  /* A row of bars anywhere in the window: a card's preview. */
+  void draw_row(const float* heights, const float* peaks, const BarLayout& layout,
+                bool reflections);
   void shutdown();
 
  private:

@@ -32,6 +32,9 @@ class Ui {
   bool init(int width, int height, const Theme& theme);
   /* Redraws only what differs from the state last shown. */
   void show(const UiState& state);
+  /* Where a scene's card leaves room for its preview, in the window's pixels
+   * from its top left; false for a scene that has none. */
+  bool preview_box(int scene, int* left, int* top, int* right, int* bottom) const;
 
  private:
   Ui(const Ui&);
@@ -45,7 +48,8 @@ class Ui {
   void* welcome_; /* lv_obj_t, as all below */
   void* list_;
   void* cards_[kSceneCount];
-  void* card_plain_; /* lv_image_dsc_t: a card's picture, and the chosen card's */
+  int preview_[kSceneCount][4]; /* left, top, right, bottom; all 0 without one */
+  void* card_plain_;            /* lv_image_dsc_t: a card's picture, and the chosen card's */
   void* card_chosen_;
   void* panel_;
   void* back_;

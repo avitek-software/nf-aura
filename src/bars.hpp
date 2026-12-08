@@ -18,6 +18,9 @@ class Bars {
   /* 0 to 1. */
   float height(int band) const { return height_[band]; }
   float peak(int band) const { return peak_[band]; }
+  /* kBands of each. */
+  const float* heights() const { return height_; }
+  const float* peaks() const { return peak_; }
 
  private:
   float height_[kBands];

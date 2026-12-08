@@ -95,8 +95,13 @@ bool SceneBars::init() {
 }
 
 void SceneBars::draw(const Bars& bars, bool reflections) {
-  if (!program_ || !vbo_) return;
-  const BarGeometry g = build_bars(bars, reflections, vertices_);
+  draw_row(bars.heights(), bars.peaks(), scene_layout(), reflections);
+}
+
+void SceneBars::draw_row(const float* heights, const float* peaks, const BarLayout& layout,
+                         bool reflections) {
+  if (!program_ || !vbo_ || layout.count <= 0 || layout.count > kBands) return;
+  const BarGeometry g = build_bars(heights, peaks, layout, reflections, vertices_);
   const size_t count = g.opaque + g.reflection;
 
   glDisable(GL_DEPTH_TEST);

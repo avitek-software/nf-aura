@@ -26,6 +26,7 @@
 #include "nbt/app/video.hpp"
 #include "nbt/controller/input.hpp"
 #include "nbt/frontend/pad_profiles.hpp"
+#include "preview.hpp"
 #include "quality.hpp"
 #include "scene_bars.hpp"
 #include "theme.hpp"
@@ -205,6 +206,21 @@ int main(int argc, char** argv) {
     nbt::app::log_info("the screens could not be built (%dx%d)", width, height);
     return 1;
   }
+  /* The spectrum's card shows three of its bars: where, in the window's own
+   * coordinates (-1 to 1, y up). */
+  aura::Preview preview;
+  aura::BarLayout preview_row = aura::scene_layout();
+  int box_left = 0, box_top = 0, box_right = 0, box_bottom = 0;
+  const bool has_preview =
+      ui.preview_box(aura::kSceneSpectrum, &box_left, &box_top, &box_right, &box_bottom);
+  if (has_preview) {
+    const float w = static_cast<float>(width), h = static_cast<float>(height);
+    preview_row =
+        aura::box_layout(aura::kPreviewBars, static_cast<float>(box_left) / w * 2.0f - 1.0f,
+                         1.0f - static_cast<float>(box_bottom) / h * 2.0f,
+                         static_cast<float>(box_right) / w * 2.0f - 1.0f,
+                         1.0f - static_cast<float>(box_top) / h * 2.0f);
+  }
   aura::Navigator nav;
   /* A different evening each start; the logic itself is fixed by its seed. */
   aura::AudioSource source(static_cast<uint32_t>(nbt::app::monotonic_ms()) | 1u);
@@ -281,6 +297,12 @@ int main(int argc, char** argv) {
       source.step(dt, &levels);
       bars.step(levels, dt);
     }
+    /* On the list, the chosen card's preview moves; left, it settles. Either
+     * way the list has a frame to draw until the preview rests. */
+    const bool on_list = nav.screen() == aura::Navigator::kList;
+    const bool preview_chosen = on_list && has_preview && nav.selected() == aura::kSceneSpectrum;
+    if (on_list) preview.step(dt, preview_chosen);
+    const bool moving = in_scene || (on_list && has_preview && !preview.resting());
 
     char status[32];
     if (in_scene) {
@@ -309,10 +331,11 @@ int main(int argc, char** argv) {
     ui.show(state);
     lv_timer_handler();
     const bool panels_drew = display.take_frame();
-    /* A scene moves every frame; the welcome and the list only when they
-     * change, and the frame before stays on screen until then. */
+    /* A scene moves every frame, and so does the list while a preview moves;
+     * otherwise a frame is drawn only when the panels change, and the frame
+     * before stays on screen until then. */
     ++frame_number;
-    if (user && (in_scene ? quality.draws(frame_number) : panels_drew)) {
+    if (user && (moving ? quality.draws(frame_number) || panels_drew : panels_drew)) {
       const uint64_t drawing = aura::FrameTiming::now_us();
       glViewport(0, 0, width, height);
       clear_to(theme.background);
@@ -320,6 +343,9 @@ int main(int argc, char** argv) {
       if (nav.screen() != aura::Navigator::kWelcome) backdrop.draw();
       if (in_scene) spectrum.draw(bars, quality.level() == aura::Quality::kFull);
       display.draw(width, height);
+      if (on_list && has_preview) {
+        spectrum.draw_row(preview.heights(), preview.peaks(), preview_row, true);
+      }
       const uint64_t drawn = aura::FrameTiming::now_us();
       video.swap();
       const uint64_t shown = aura::FrameTiming::now_us();

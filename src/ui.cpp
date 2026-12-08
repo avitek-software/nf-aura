@@ -122,6 +122,7 @@ Ui::Ui()
       fps_(NULL) {
   memset(&shown_, 0, sizeof(shown_));
   for (int i = 0; i < kSceneCount; ++i) cards_[i] = NULL;
+  memset(preview_, 0, sizeof(preview_));
 }
 
 Ui::~Ui() {
@@ -171,15 +172,21 @@ bool Ui::init(int width, int height, const Theme& theme) {
   card_plain_ = card_image(width / 4, height / 2, theme.accent, false);
   card_chosen_ = card_image(width / 4, height / 2, theme.accent, true);
   if (!card_plain_ || !card_chosen_) return false;
+  lv_obj_t* rooms[kSceneCount];
+  for (int i = 0; i < kSceneCount; ++i) rooms[i] = NULL;
   for (int i = 0; i < kSceneCount; ++i) {
     lv_obj_t* card = box(row, width / 4, height / 2);
     if (!card) return false;
     cards_[i] = card;
     const SceneInfo& info = scene_info(i);
     const uint32_t ink = info.available ? theme.text : theme.dim;
-    lv_obj_t* symbol = text(card, scene_symbol(i), &lv_font_montserrat_48, ink);
+    /* A scene that is made shows itself in small where one not made yet has
+     * its symbol: the room is left here and main.cpp draws into it. */
+    lv_obj_t* symbol = info.available ? box(card, width / 10, height / 5)
+                                      : text(card, scene_symbol(i), &lv_font_montserrat_48, ink);
     lv_obj_t* title = text(card, info.name, &lv_font_montserrat_28, ink);
     if (!symbol || !title) return false;
+    if (info.available) rooms[i] = symbol;
     lv_obj_align(symbol, LV_ALIGN_CENTER, 0, -height / 12);
     lv_obj_align(title, LV_ALIGN_CENTER, 0, height / 14);
     if (!info.available) {
@@ -222,6 +229,29 @@ bool Ui::init(int width, int height, const Theme& theme) {
   if (!fps) return false;
   fps_ = fps;
   lv_obj_align(fps, LV_ALIGN_BOTTOM_RIGHT, -margin, -margin * 3 / 4);
+
+  /* Where the previews go, now that everything has its place. */
+  lv_obj_update_layout(screen);
+  for (int i = 0; i < kSceneCount; ++i) {
+    if (!rooms[i]) continue;
+    lv_area_t area;
+    lv_obj_get_coords(rooms[i], &area);
+    preview_[i][0] = area.x1;
+    preview_[i][1] = area.y1;
+    preview_[i][2] = area.x2 + 1;
+    preview_[i][3] = area.y2 + 1;
+  }
+  return true;
+}
+
+bool Ui::preview_box(int scene, int* left, int* top, int* right, int* bottom) const {
+  if (scene < 0 || scene >= kSceneCount) return false;
+  const int* box = preview_[scene];
+  if (box[2] <= box[0] || box[3] <= box[1]) return false;
+  *left = box[0];
+  *top = box[1];
+  *right = box[2];
+  *bottom = box[3];
   return true;
 }
 

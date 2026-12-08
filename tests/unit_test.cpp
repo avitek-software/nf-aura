@@ -12,6 +12,7 @@
 #include "card.hpp"
 #include "lamp.hpp"
 #include "navigator.hpp"
+#include "preview.hpp"
 #include "quality.hpp"
 #include "theme.hpp"
 
@@ -188,6 +189,104 @@ void the_bars_are_a_soft_blue_whatever_the_cars_colour() {
    * upper edges. */
   CHECK(with[0].b + 40 < with[2].b);
   CHECK(with[2].r < 140); /* a soft blue, not a white */
+}
+
+/* --- A card's preview --- */
+
+void the_preview_is_a_loop_that_comes_back_to_its_start() {
+  current = __func__;
+  float lowest[aura::kPreviewBars], highest[aura::kPreviewBars];
+  for (int i = 0; i < aura::kPreviewBars; ++i) {
+    lowest[i] = 1.0f;
+    highest[i] = 0.0f;
+  }
+  for (uint32_t t = 0; t < aura::kPreviewLoopMs; t += 16) {
+    float now[aura::kPreviewBars], next_loop[aura::kPreviewBars], far[aura::kPreviewBars];
+    aura::preview_levels(t, now);
+    aura::preview_levels(t + aura::kPreviewLoopMs, next_loop);
+    aura::preview_levels(t + 4000u * aura::kPreviewLoopMs, far); /* hours on the list */
+    for (int i = 0; i < aura::kPreviewBars; ++i) {
+      CHECK(now[i] >= 0.0f && now[i] <= 1.0f);
+      CHECK(near(now[i], next_loop[i]) && near(now[i], far[i]));
+      if (now[i] < lowest[i]) lowest[i] = now[i];
+      if (now[i] > highest[i]) highest[i] = now[i];
+    }
+  }
+  /* Every bar moves, and they do not move together. */
+  for (int i = 0; i < aura::kPreviewBars; ++i) CHECK(highest[i] - lowest[i] > 0.3f);
+  /* And not together: over the loop, more than one of them is the tallest. */
+  bool tallest[aura::kPreviewBars] = {false, false, false};
+  for (uint32_t t = 0; t < aura::kPreviewLoopMs; t += 50) {
+    float now[aura::kPreviewBars];
+    aura::preview_levels(t, now);
+    int most = 0;
+    for (int i = 1; i < aura::kPreviewBars; ++i) {
+      if (now[i] > now[most]) most = i;
+    }
+    tallest[most] = true;
+  }
+  CHECK(tallest[0] && tallest[1] && tallest[2]);
+}
+
+void a_preview_rests_until_its_card_is_chosen_and_settles_again_after() {
+  current = __func__;
+  aura::Preview preview;
+  float rest[aura::kPreviewBars];
+  for (int i = 0; i < aura::kPreviewBars; ++i) {
+    rest[i] = preview.heights()[i];
+    CHECK(rest[i] > 0.2f && rest[i] < 0.9f); /* bars to look at from the first frame */
+    CHECK(preview.peaks()[i] >= rest[i]);
+  }
+  CHECK(preview.resting());
+  for (int frame = 0; frame < 120; ++frame) {
+    preview.step(33, false);
+    for (int i = 0; i < aura::kPreviewBars; ++i) CHECK(near(preview.heights()[i], rest[i]));
+    CHECK(preview.resting()); /* nothing to draw again */
+  }
+  /* Chosen: it moves. */
+  bool moved = false;
+  for (int frame = 0; frame < 120; ++frame) {
+    preview.step(33, true);
+    for (int i = 0; i < aura::kPreviewBars; ++i) {
+      CHECK(preview.heights()[i] >= 0.0f && preview.heights()[i] <= 1.0f);
+      CHECK(preview.peaks()[i] >= preview.heights()[i]);
+      if (fabsf(preview.heights()[i] - rest[i]) > 0.15f) moved = true;
+    }
+  }
+  CHECK(moved);
+  CHECK(!preview.resting());
+  preview.step(33, false);
+  CHECK(!preview.resting()); /* still on its way down: frames are still owed */
+  /* Left again: within two seconds it stands where it rested, marks and all. */
+  for (int frame = 0; frame < 60; ++frame) preview.step(33, false);
+  CHECK(preview.resting());
+  for (int i = 0; i < aura::kPreviewBars; ++i) {
+    CHECK(near(preview.heights()[i], rest[i]));
+    CHECK(near(preview.peaks()[i], rest[i]));
+  }
+}
+
+void a_cards_bars_are_the_scenes_bars_in_a_box() {
+  current = __func__;
+  const float x0 = 0.10f, y0 = -0.30f, x1 = 0.30f, y1 = 0.10f;
+  const aura::BarLayout layout = aura::box_layout(aura::kPreviewBars, x0, y0, x1, y1);
+  const float heights[aura::kPreviewBars] = {1.0f, 0.5f, 0.0f},
+              peaks[aura::kPreviewBars] = {1.0f, 0.7f, 0.0f};
+  static aura::BarVertex v[aura::kMaxBarVertices];
+  const aura::BarGeometry g = aura::build_bars(heights, peaks, layout, true, v);
+  CHECK(g.opaque == aura::kPreviewBars * 2 * aura::kVerticesPerQuad);
+  CHECK(g.reflection == aura::kPreviewBars * aura::kVerticesPerQuad);
+  float top = y0;
+  for (size_t i = 0; i < g.opaque + g.reflection; ++i) {
+    /* Nothing outside the box, at full level either. */
+    CHECK(v[i].x >= x0 && v[i].x <= x1 && v[i].y >= y0 && v[i].y <= y1);
+    CHECK(v[i].b > v[i].r);
+    if (v[i].y > top) top = v[i].y;
+  }
+  CHECK(top > y0 + (y1 - y0) * 0.85f); /* and a full bar uses the box's height */
+  /* The scene's own row is the layout it always had. */
+  const aura::BarLayout& scene = aura::scene_layout();
+  CHECK(scene.count == aura::kBands && scene.left < -0.8f && scene.right > 0.8f);
 }
 
 /* --- The way through the screens --- */
@@ -536,6 +635,9 @@ int main() {
   a_peak_holds_then_falls_and_never_goes_under_its_bar();
   a_level_that_is_not_a_level_draws_nothing_wrong();
   the_bars_are_a_soft_blue_whatever_the_cars_colour();
+  the_preview_is_a_loop_that_comes_back_to_its_start();
+  a_preview_rests_until_its_card_is_chosen_and_settles_again_after();
+  a_cards_bars_are_the_scenes_bars_in_a_box();
   the_welcome_ends_by_itself_or_on_any_input();
   the_list_moves_within_its_ends_and_opens_only_what_exists();
   a_scenes_panel_hides_and_a_push_with_it_shown_is_on_the_microphone();
