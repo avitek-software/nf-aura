@@ -424,13 +424,12 @@ void a_card_is_a_round_cornered_surface_lit_from_its_top_left() {
   CHECK(foot.r <= 12 && foot.g <= 22 && foot.b <= 38); /* #091222, near enough */
 
   /* The edge all round is in the card's tone, bluer and brighter than the
-   * surface beside it; the strip at the top, set in from the corners, is the
-   * tone itself. */
+   * surface beside it, and the same along the top as down the sides: no
+   * strip of its own up there. */
   const Pixel side = pixel_at(a, kW, 0, kH / 2), beside = pixel_at(a, kW, 3, kH / 2);
+  const Pixel top = pixel_at(a, kW, kW / 2, 0);
   CHECK(side.b > beside.b + 30);
-  const Pixel strip = pixel_at(a, kW, kW / 2, 0), past_strip = pixel_at(a, kW, 11, 0);
-  CHECK(strip.r == 0x4d && strip.g == 0x8c && strip.b == 0xff);
-  CHECK(past_strip.b < 0xff);
+  CHECK(top.r == side.r && top.g == side.g && top.b == side.b);
 }
 
 void the_chosen_card_adds_a_line_at_its_foot_and_a_faint_light_over_its_lower_half() {
@@ -447,10 +446,17 @@ void the_chosen_card_adds_a_line_at_its_foot_and_a_faint_light_over_its_lower_ha
       CHECK(p.r == c.r && p.g == c.g && p.b == c.b && p.a == c.a);
     }
   }
-  /* The line along the foot is the car's colour itself. */
-  const Pixel line = pixel_at(chosen, kW, kW / 2, kH - 2);
+  /* The line along the foot is the car's colour itself: two pixels thin, and
+   * short of the corners. */
+  const Pixel line = pixel_at(chosen, kW, kW / 2, kH - 1);
   CHECK(line.r == 0xe7 && line.g == 0x22 && line.b == 0x2e && line.a == 255);
-  CHECK(pixel_at(plain, kW, kW / 2, kH - 2).r < 60);
+  CHECK(pixel_at(chosen, kW, kW / 2, kH - 2).r == 0xe7);
+  CHECK(pixel_at(chosen, kW, kW / 2, kH - 3).r < 0xa0); /* above it, only the light */
+  CHECK(pixel_at(chosen, kW, 11, kH - 1).r < 0xa0 &&
+        pixel_at(chosen, kW, kW - 12, kH - 1).r < 0xa0);
+  CHECK(pixel_at(chosen, kW, 14, kH - 1).r == 0xe7 &&
+        pixel_at(chosen, kW, kW - 15, kH - 1).r == 0xe7);
+  CHECK(pixel_at(plain, kW, kW / 2, kH - 1).r < 60);
   /* The light: red rising from the foot, stronger the lower, and faint: the
    * surface stays dark under the text. */
   int previous = -1;

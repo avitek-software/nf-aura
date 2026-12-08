@@ -10,11 +10,11 @@ struct Rgb {
   float r, g, b;
 };
 
-const float kRadius = 10.0f;     /* of the corners, in pixels */
-const float kEdge = 1.0f;        /* the edge all round */
-const float kStripInset = 14.0f; /* the strip at the top stops short of the corners */
-const float kStripThick = 2.0f;
-const float kLineThick = 4.0f; /* the chosen card's line along its foot */
+const float kRadius = 10.0f; /* of the corners, in pixels */
+const float kEdge = 1.0f;    /* the edge all round */
+const float kLineInset =
+    14.0f; /* the chosen card's line along its foot stops short of the corners */
+const float kLineThick = 2.0f;
 
 /* The surface, from the top down, and the light on it from its top left. */
 const Rgb kTop = {18.0f, 32.0f, 54.0f}, kLow = {11.0f, 21.0f, 39.0f}, kFoot = {9.0f, 18.0f, 34.0f};
@@ -87,8 +87,9 @@ void card_pixels(int width, int height, uint32_t tone, uint32_t chosen, bool is_
       }
       if (py > kEdge && py < kEdge + 1.0f && in >= kEdge) c = mix(c, kSheen, kSheenStrength);
       if (in < kEdge) c = edge;
-      if (py < kStripThick && px >= kStripInset && px < w - kStripInset) c = tone_colour;
-      if (is_chosen && py >= h - kLineThick) c = chosen_colour;
+      if (is_chosen && py >= h - kLineThick && px >= kLineInset && px < w - kLineInset) {
+        c = chosen_colour;
+      }
 
       uint8_t* p = rgba + (static_cast<long>(row) * width + column) * 4;
       p[0] = byte(c.r);

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 /* A scene's card in the list, as a picture made once: a raised night-blue
  * surface with a little blue light from its top left, a thin edge in the
- * card's tone, round corners and a short bright strip at its top. The chosen
- * card has, as well, a line in the car's colour along its foot and a faint
- * light of that colour rising from it over the lower half. */
+ * card's tone and round corners. The chosen card has, as well, a thin line in
+ * the car's colour along its foot and a faint light of that colour rising
+ * from it over the lower half. */
 #ifndef AURA_CARD_HPP
 #define AURA_CARD_HPP
 
