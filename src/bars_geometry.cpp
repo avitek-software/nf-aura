@@ -6,7 +6,7 @@ namespace {
 
 const float kLeft = -0.90f, kRight = 0.90f;
 const float kBase = -0.40f;      /* the line the bars stand on */
-const float kFullHeight = 1.20f; /* a bar at level 1 */
+const float kFullHeight = 1.03f; /* a bar at level 1: its peak mark stays under the panel */
 const float kBarShare = 0.70f;   /* of its slot; the rest is the gap */
 const float kPeakThick = 0.014f;
 const float kPeakGap = 0.012f;

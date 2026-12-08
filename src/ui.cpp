@@ -72,8 +72,11 @@ Ui::Ui()
       welcome_(NULL),
       list_(NULL),
       panel_(NULL),
+      back_(NULL),
+      back_mark_(NULL),
       panel_title_(NULL),
       mic_(NULL),
+      mic_mark_(NULL),
       fps_(NULL) {
   memset(&shown_, 0, sizeof(shown_));
   for (int i = 0; i < kSceneCount; ++i) cards_[i] = NULL;
@@ -140,21 +143,35 @@ bool Ui::init(int width, int height, const Theme& theme) {
     style_card(i, i == 0);
   }
 
-  /* --- A scene's panel: its name and the microphone, on a dark strip so
-   * they read over a bright scene. --- */
+  /* --- A scene's panel: the back arrow and the scene's name on the left,
+   * the microphone on the right, on a dark strip so they read over a bright
+   * scene. A line in the car's colour marks the place a push acts on. --- */
   lv_obj_t* panel = box(screen, width, margin * 2);
   if (!panel) return false;
   panel_ = panel;
   lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, 0);
   lv_obj_set_style_bg_color(panel, lv_color_hex(theme.background), 0);
   lv_obj_set_style_bg_opa(panel, LV_OPA_70, 0);
+  lv_obj_t* back = text(panel, LV_SYMBOL_LEFT, &lv_font_montserrat_28, theme.text);
+  lv_obj_t* back_mark = box(panel, margin, 3);
   lv_obj_t* panel_title = text(panel, "", &lv_font_montserrat_28, theme.text);
   lv_obj_t* mic = text(panel, "", &lv_font_montserrat_20, theme.text);
-  if (!panel_title || !mic) return false;
+  lv_obj_t* mic_mark = box(panel, margin, 3);
+  if (!back || !back_mark || !panel_title || !mic || !mic_mark) return false;
+  back_ = back;
+  back_mark_ = back_mark;
   panel_title_ = panel_title;
   mic_ = mic;
-  lv_obj_align(panel_title, LV_ALIGN_LEFT_MID, margin, 0);
+  mic_mark_ = mic_mark;
+  lv_obj_align(back, LV_ALIGN_LEFT_MID, margin, 0);
+  lv_obj_update_layout(back);
+  lv_obj_align_to(back_mark, back, LV_ALIGN_OUT_BOTTOM_MID, 0, 6);
+  lv_obj_align(panel_title, LV_ALIGN_LEFT_MID, margin * 5 / 2, 0);
   lv_obj_align(mic, LV_ALIGN_RIGHT_MID, -margin, 0);
+  lv_obj_set_style_bg_color(back_mark, lv_color_hex(theme.accent), 0);
+  lv_obj_set_style_bg_opa(back_mark, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(mic_mark, lv_color_hex(theme.accent), 0);
+  lv_obj_set_style_bg_opa(mic_mark, LV_OPA_COVER, 0);
 
   lv_obj_t* fps = text(screen, "", &lv_font_montserrat_20, theme.dim);
   if (!fps) return false;
@@ -188,6 +205,14 @@ void Ui::show(const UiState& state) {
   }
   if (first || state.mic != shown_.mic) {
     lv_label_set_text(obj(mic_), mic_text(state.mic));
+    /* The line is as wide as the words over it. */
+    lv_obj_update_layout(obj(mic_));
+    lv_obj_set_width(obj(mic_mark_), lv_obj_get_width(obj(mic_)));
+    lv_obj_align_to(obj(mic_mark_), obj(mic_), LV_ALIGN_OUT_BOTTOM_MID, 0, 8);
+  }
+  if (first || state.focus != shown_.focus) {
+    lv_obj_set_hidden(obj(back_mark_), state.focus != Navigator::kFocusBack);
+    lv_obj_set_hidden(obj(mic_mark_), state.focus != Navigator::kFocusMic);
   }
   if (first || state.show_fps != shown_.show_fps || state.fps != shown_.fps) {
     lv_obj_set_hidden(obj(fps_), !state.show_fps);

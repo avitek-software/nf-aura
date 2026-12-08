@@ -3,8 +3,9 @@
  * A welcome, a horizontal list of scenes, then the scene: the first is a
  * spectrum of bars. The scene draws with OpenGL ES 2 (scene_bars.cpp); the
  * panels over it are LVGL widgets (ui.cpp) that display_gl.cpp blends on
- * top. Turn chooses, push opens or switches the microphone, BACK goes back
- * and a long BACK hold quits. */
+ * top. Turn chooses, push opens; in a scene, turn chooses between the back
+ * arrow and the microphone and push does it. BACK goes back and a long BACK
+ * hold quits. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -208,7 +209,7 @@ int main(int argc, char** argv) {
   aura::Bars bars;
   aura::Quality quality(late_after_ms(config));
   aura::FrameTiming timing(late_after_ms(config));
-  aura::UiState state = {nav.screen(),       nav.selected(),  false,
+  aura::UiState state = {nav.screen(),       nav.selected(),  false, nav.panel_focus(),
                          source.mic_state(), config.show_fps, 0};
   ui.show(state);
   lv_refr_now(NULL);
@@ -300,6 +301,7 @@ int main(int argc, char** argv) {
     state.screen = nav.screen();
     state.selected = nav.selected();
     state.panel = nav.panel_visible();
+    state.focus = nav.panel_focus();
     state.mic = source.mic_state();
     state.show_fps = config.show_fps;
     ui.show(state);

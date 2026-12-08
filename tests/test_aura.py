@@ -192,6 +192,19 @@ class UserLaunchTest(unittest.TestCase):
         app.wait(r"screen: list", timeout=3)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
+    def test_the_back_arrow_in_the_scene_goes_back_to_the_list(self):
+        app = self.start()
+        knob = Knob(self.controller)
+        knob.tap(PUSH)
+        app.wait(r"screen: list", timeout=3)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Spectrum", timeout=3)
+        knob.turn(-1)  # from the microphone to the arrow
+        knob.tap(PUSH)
+        app.wait(r"screen: list", timeout=3)
+        self.assertNotIn("microphone: asked", "".join(app.seen))
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
     def test_a_push_in_the_scene_asks_for_the_microphone_that_is_not_there_yet(self):
         app = self.start()
         knob = Knob(self.controller)

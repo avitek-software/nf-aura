@@ -14,7 +14,8 @@ namespace aura {
 struct UiState {
   Navigator::Screen screen;
   int selected;
-  bool panel; /* a scene's panel is shown */
+  bool panel;             /* a scene's panel is shown */
+  Navigator::Focus focus; /* the place chosen in it */
   AudioSource::MicState mic;
   bool show_fps;
   unsigned fps;
@@ -44,8 +45,11 @@ class Ui {
   void* list_;
   void* cards_[kSceneCount];
   void* panel_;
+  void* back_;
+  void* back_mark_;
   void* panel_title_;
   void* mic_;
+  void* mic_mark_;
   void* fps_;
 };
 

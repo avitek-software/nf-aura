@@ -22,6 +22,7 @@ const SceneInfo& scene_info(int scene) {
 Navigator::Navigator()
     : screen_(kWelcome),
       selected_(0),
+      focus_(kFocusMic),
       welcome_ms_(kWelcomeMs),
       panel_ms_(0),
       mic_toggle_(false),
@@ -66,6 +67,12 @@ void Navigator::turn(int detents) {
       ++revision_;
     }
   } else {
+    /* With the panel hidden, a turn only brings it back. */
+    const Focus next = detents < 0 ? kFocusBack : kFocusMic;
+    if (panel_ms_ > 0 && next != focus_) {
+      focus_ = next;
+      ++revision_;
+    }
     show_panel();
   }
 }
@@ -77,6 +84,7 @@ void Navigator::push() {
   } else if (screen_ == kList) {
     if (scene_info(selected_).available) {
       screen_ = kScene;
+      focus_ = kFocusMic;
       panel_ms_ = kPanelMs;
     } else {
       refused_ = true;
@@ -84,7 +92,11 @@ void Navigator::push() {
     ++revision_;
   } else {
     /* The first push only brings the panel back; with it shown, a push is
-     * on the microphone. */
+     * on the place chosen. */
+    if (panel_ms_ > 0 && focus_ == kFocusBack) {
+      back();
+      return;
+    }
     if (panel_ms_ > 0) mic_toggle_ = true;
     show_panel();
     ++revision_;

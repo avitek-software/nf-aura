@@ -28,7 +28,9 @@ there will switch between the microphone and the generated signal.
 | | iDrive controller | Desktop build |
 | --- | --- | --- |
 | Choose a scene | turn, or tilt | arrows |
-| Open the scene; in a scene, show its panel, then switch the microphone | push | Return |
+| Open the scene | push | Return |
+| In a scene: choose the back arrow or the microphone | turn | arrows |
+| In a scene: show the panel, then do what is chosen | push | Return |
 | Back to the list | BACK | Backspace |
 | Quit | BACK, held | Escape |
 

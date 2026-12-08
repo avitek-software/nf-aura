@@ -220,8 +220,41 @@ void a_scenes_panel_hides_and_a_push_with_it_shown_is_on_the_microphone() {
   CHECK(nav.take_mic_toggle());
   CHECK(!nav.take_mic_toggle());
   nav.step(4000);
-  nav.turn(1); /* a turn shows it too, and chooses nothing */
+  nav.turn(1); /* a turn shows it too, and chooses no other scene */
   CHECK(nav.panel_visible() && nav.selected() == aura::kSceneSpectrum);
+}
+
+void in_a_scene_the_knob_chooses_between_the_back_arrow_and_the_microphone() {
+  current = __func__;
+  aura::Navigator nav;
+  nav.push();
+  nav.push();
+  CHECK(nav.panel_focus() == aura::Navigator::kFocusMic); /* a scene opens on the microphone */
+  nav.turn(-1);
+  CHECK(nav.panel_focus() == aura::Navigator::kFocusBack);
+  nav.turn(-3); /* two places: no further than the first */
+  CHECK(nav.panel_focus() == aura::Navigator::kFocusBack);
+  nav.turn(1);
+  CHECK(nav.panel_focus() == aura::Navigator::kFocusMic);
+  nav.turn(-1);
+  nav.push(); /* on the arrow: back to the list, and no word to the microphone */
+  CHECK(nav.screen() == aura::Navigator::kList);
+  CHECK(!nav.take_mic_toggle());
+
+  nav.push(); /* the scene again: on the microphone again */
+  CHECK(nav.screen() == aura::Navigator::kScene);
+  CHECK(nav.panel_focus() == aura::Navigator::kFocusMic);
+  nav.step(4000); /* the panel hidden: a turn shows it and moves nothing */
+  nav.turn(-1);
+  CHECK(nav.panel_visible() && nav.panel_focus() == aura::Navigator::kFocusMic);
+  unsigned r = nav.revision();
+  nav.turn(-1);
+  CHECK(nav.panel_focus() == aura::Navigator::kFocusBack && nav.revision() != r);
+  nav.step(4000);
+  nav.push(); /* hidden: the push shows it, the arrow still chosen, and goes nowhere */
+  CHECK(nav.screen() == aura::Navigator::kScene && nav.panel_visible());
+  nav.push();
+  CHECK(nav.screen() == aura::Navigator::kList);
 }
 
 void every_change_a_screen_shows_bumps_the_revision() {
@@ -299,6 +332,7 @@ int main() {
   the_welcome_ends_by_itself_or_on_any_input();
   the_list_moves_within_its_ends_and_opens_only_what_exists();
   a_scenes_panel_hides_and_a_push_with_it_shown_is_on_the_microphone();
+  in_a_scene_the_knob_chooses_between_the_back_arrow_and_the_microphone();
   every_change_a_screen_shows_bumps_the_revision();
   quality_steps_down_only_when_late_for_most_of_a_window();
   half_rate_draws_every_other_frame();
