@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-/* The list's backdrop: a night-blue ground with a paler blue light falling
+/* The list's backdrop: a near-black blue ground with a deep blue light falling
  * from above, as a low sun does. Three soft ellipses of light over a vertical
  * gradient, computed once into pixels; nothing of it is worked out per frame. */
 #ifndef AURA_LAMP_HPP

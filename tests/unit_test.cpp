@@ -333,12 +333,12 @@ void the_lamp_is_a_blue_light_from_above_on_a_night_ground() {
   const Pixel lit = pixel_at(a, kW, kW * 34 / 100, 0);
   const Pixel far_corner = pixel_at(a, kW, kW - 1, kH - 1);
   const Pixel left_bottom = pixel_at(a, kW, 0, kH - 1);
-  CHECK(lit.b > lit.r + 40 && lit.b > lit.g);
-  CHECK(lit.b > 90 && lit.b < 160); /* a glow, not a lamp in the eyes */
-  /* The ground where the light does not reach: #04080f, give or take the noise. */
-  CHECK(far_corner.r >= 4 && far_corner.r <= 5 && far_corner.g >= 8 && far_corner.g <= 9);
-  CHECK(far_corner.b >= 15 && far_corner.b <= 16);
-  CHECK(left_bottom.b <= 17);
+  CHECK(lit.b > lit.r + 40 && lit.b > lit.g + 20); /* a deep blue, not a sky blue */
+  CHECK(lit.b > 60 && lit.b < 120);                /* a glow, not a lamp in the eyes */
+  /* The ground where the light does not reach: #020409, give or take the noise. */
+  CHECK(far_corner.r >= 2 && far_corner.r <= 3 && far_corner.g >= 4 && far_corner.g <= 5);
+  CHECK(far_corner.b >= 9 && far_corner.b <= 10);
+  CHECK(left_bottom.b <= 11);
   /* The light fades all the way down, with no step in it. */
   int previous = lit.b;
   for (int y = 0; y < kH; ++y) {

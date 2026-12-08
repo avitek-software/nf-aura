@@ -11,7 +11,7 @@ struct Rgb {
 };
 
 /* The ground, from the top down. */
-const Rgb kTop = {8.0f, 19.0f, 34.0f}, kLow = {5.0f, 11.0f, 22.0f}, kBottom = {4.0f, 8.0f, 15.0f};
+const Rgb kTop = {5.0f, 11.0f, 22.0f}, kLow = {3.0f, 7.0f, 14.0f}, kBottom = {2.0f, 4.0f, 9.0f};
 const float kLowAt = 0.72f;
 
 /* An ellipse of light: its centre and radii as shares of the picture's width
@@ -26,15 +26,15 @@ struct Light {
 /* Laid one over the other in this order: the pale core first, the wide wash
  * of blue last. */
 const Light kLights[] = {
-    {0.34f, 0.00f, 0.30f, 0.36f, {224.0f, 242.0f, 254.0f}, 20.0f / 255.0f, 0.0f, 0.70f, 0.70f},
-    {0.34f, -0.08f, 0.46f, 0.80f, {56.0f, 189.0f, 248.0f}, 36.0f / 255.0f, 0.0f, 0.70f, 0.70f},
+    {0.34f, 0.00f, 0.30f, 0.36f, {191.0f, 219.0f, 254.0f}, 16.0f / 255.0f, 0.0f, 0.70f, 0.70f},
+    {0.34f, -0.08f, 0.46f, 0.80f, {37.0f, 99.0f, 235.0f}, 40.0f / 255.0f, 0.0f, 0.70f, 0.70f},
     {0.45f,
      -0.12f,
      0.90f,
      1.15f,
-     {56.0f, 189.0f, 248.0f},
-     61.0f / 255.0f,
-     23.0f / 255.0f,
+     {29.0f, 78.0f, 216.0f},
+     56.0f / 255.0f,
+     20.0f / 255.0f,
      0.45f,
      0.80f},
 };
