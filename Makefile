@@ -66,8 +66,11 @@ LVGL_DEFS := -DLV_CONF_INCLUDE_SIMPLE -Isrc -I$(LVGL_PATH)
 # other than its *_gl.cpp. It is what the unit tests in tests/unit/ link.
 LOGIC_SRC := $(sort $(wildcard src/core/*.cpp src/look/*.cpp)) \
 	$(filter-out %_gl.cpp,$(sort $(wildcard src/scenes/*/*.cpp)))
-# With a window: OpenGL ES 2 (gl/, a scene's *_gl.cpp), LVGL (ui/), the loop.
-APP_SRC := $(LOGIC_SRC) $(sort $(wildcard src/gl/*.cpp src/scenes/*/*_gl.cpp src/ui/*.cpp)) src/main.cpp
+# With a window: OpenGL ES 2 (gl/, a scene's *_gl.cpp), LVGL (ui/), platform
+# (SDK-facing helpers), the loop.
+APP_SRC := $(LOGIC_SRC) \
+	$(sort $(wildcard src/gl/*.cpp src/platform/*.cpp src/scenes/*/*_gl.cpp src/ui/*.cpp)) \
+	src/main.cpp
 APP_INC := $(NBT_SDK_INC) -Isrc -isystem $(LVGL_PATH) -DLV_CONF_INCLUDE_SIMPLE
 APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -Wdouble-promotion -fno-exceptions -fno-rtti $(CXXFLAGS)
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
@@ -88,6 +91,33 @@ APP_ENV := NBT_$(shell echo $(APP) | tr a-z- A-Z_)_APP
 
 all: host test
 
+# --- Embedded assets: each assets/*.S pulls its data in with .incbin and is
+# assembled for each ABI. The fireplace frames are inflated once into the
+# build tree; the crackle is raw PCM in assets/. ---
+ASSET_ASM := $(sort $(wildcard assets/*.S))
+ASSET_DATA := $(BUILD_DIR)/assets/fireplace_frames.nv12 assets/fireplace_crackle.s16le
+FIREPLACE_RAW := $(BUILD_DIR)/assets/fireplace_frames.nv12
+asset_objs = $(patsubst assets/%.S,$(OBJ_DIR)/$(1)/assets/%.o,$(ASSET_ASM))
+
+# $(1) writes to the temporary file; never publish partial frames or objects.
+asset_output = mkdir -p -- "$(@D)" && tmp=$$(mktemp -- "$@.XXXXXX") && \
+	trap 'rm -f -- "$$tmp"' EXIT && $(1) && mv -f -- "$$tmp" "$@"
+asset_assemble = $(call asset_output,$(1) -Xassembler -I -Xassembler "$(dir $(FIREPLACE_RAW))" \
+	-Xassembler -I -Xassembler assets -c "$<" -o "$$tmp")
+
+$(FIREPLACE_RAW): assets/fireplace_frames.nv12.gz
+	@$(call asset_output,gzip -dc -- "$<" > "$$tmp")
+
+# Host and ASan share these read-only data objects; there is no code to instrument.
+$(OBJ_DIR)/host/assets/%.o: assets/%.S $(ASSET_DATA) $(call stamp,host-c)
+	$(call asset_assemble,$(CC) $(CFLAGS))
+
+$(OBJ_DIR)/mod/assets/%.o: assets/%.S $(ASSET_DATA) $(call stamp,mod-c) | nbt-sdk-mod
+	$(call asset_assemble,$(NBT_MOD_CC) $(NBT_MOD_ARCH))
+
+$(OBJ_DIR)/native/assets/%.o: assets/%.S $(ASSET_DATA) $(call stamp,native-c)
+	$(call asset_assemble,$(NBT_QNX_CC) $(NBT_QNX_ARCH))
+
 # --- Host (Linux, X11) ---
 $(OBJ_DIR)/host/%.o: %.cpp $(call stamp,host)
 	@mkdir -p $(dir $@)
@@ -102,7 +132,7 @@ $(BUILD_DIR)/liblvgl-host.a: $(call lvgl_objs,host)
 	@ar rcs $@ $^
 	@echo "liblvgl-host.a: $(words $^) objects"
 
-$(HOST_APP): $(call objs,host,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_HOST_LIBS)
+$(HOST_APP): $(call objs,host,$(APP_SRC)) $(call asset_objs,host) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_HOST_LIBS)
 	$(CXX) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 host: $(HOST_APP)
@@ -112,7 +142,7 @@ $(OBJ_DIR)/asan/%.o: %.cpp $(call stamp,asan)
 	@mkdir -p $(dir $@)
 	$(ASAN_COMPILE) -MMD -MP -c $< -o $@
 
-$(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_ASAN_LIBS)
+$(ASAN_APP): $(call objs,asan,$(APP_SRC)) $(call asset_objs,host) $(BUILD_DIR)/liblvgl-host.a $(NBT_SDK_FRONT_ASAN_LIBS)
 	$(CXX) $(ASAN_FLAGS) $^ $(LDFLAGS) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 # --- Tests ---
@@ -135,7 +165,7 @@ test-asan: $(ASAN_APP)
 		$(APP_ENV)=$(abspath $(ASAN_APP)) $(PYTHON) -m unittest discover -s tests -v -k Launch
 
 # Our objects only: LVGL has no C++.
-check-static-init: $(call objs,host,$(APP_SRC))
+check-static-init: $(call objs,host,$(APP_SRC)) $(call asset_objs,host)
 	@set -e; \
 	for obj in $^; do \
 		ctors="$$(readelf -S "$$obj" | awk '/\.init_array|\.ctors/ {print $$2}')"; \
@@ -161,9 +191,9 @@ FORM ?= module
 # With the runner: the same objects link as a module or as a guest.
 MOD_APP := $(BUILD_DIR)/nbt-$(APP).so
 GUEST_APP := $(BUILD_DIR)/nbt-$(APP).guest
-# The SPDX licence of every linked object: ours, LVGL's (MIT) and its
-# built-in Montserrat fonts' (OFL-1.1).
-APP_LICENSE := MPL-2.0 AND MIT AND OFL-1.1
+# The app, LVGL, its fonts, the adapted photographic strip and the crackle
+# recording (dedicated to the public domain).
+APP_LICENSE := MPL-2.0 AND MIT AND OFL-1.1 AND CC-BY-SA-4.0 AND CC0-1.0
 MOD_COMPILE = $(NBT_MOD_CXX) $(NBT_MOD_CXXFLAGS) -O2 -std=c++11 -Wall -Wextra -Werror -Wdouble-promotion \
 	-fno-exceptions -fno-rtti $(APP_INC)
 MOD_C_COMPILE = $(NBT_MOD_CC) $(NBT_MOD_CFLAGS) -std=gnu99 -O2 -w $(LVGL_DEFS)
@@ -181,7 +211,7 @@ $(BUILD_DIR)/liblvgl-mod.a: $(call lvgl_objs,mod)
 	@$(NBT_MOD_AR) rcs $@ $^
 	@echo "liblvgl-mod.a: $(words $^) objects"
 
-MOD_OBJ := $(call objs,mod,$(APP_SRC)) $(BUILD_DIR)/liblvgl-mod.a
+MOD_OBJ := $(call objs,mod,$(APP_SRC)) $(call asset_objs,mod) $(BUILD_DIR)/liblvgl-mod.a
 
 $(MOD_APP): $(MOD_OBJ) $(NBT_SDK_MOD_DEPS)
 	$(call nbt_module_link,$@,$(MOD_OBJ),$(APP_LICENSE))
@@ -214,7 +244,7 @@ $(BUILD_DIR)/liblvgl-native.a: $(call lvgl_objs,native)
 	@$(NBT_LLVM_BIN)/llvm-ar rcs $@ $^
 	@echo "liblvgl-native.a: $(words $^) objects"
 
-$(NATIVE_APP)-unstripped: $(call objs,native,$(APP_SRC)) $(BUILD_DIR)/liblvgl-native.a $(NBT_SDK_FRONT_QNX_LIBS)
+$(NATIVE_APP)-unstripped: $(call objs,native,$(APP_SRC)) $(call asset_objs,native) $(BUILD_DIR)/liblvgl-native.a $(NBT_SDK_FRONT_QNX_LIBS)
 	$(call nbt_qnx_link,$@,$(filter %.o %.a,$^),$(NBT_SDK_QNX_LDLIBS))
 
 $(NATIVE_APP): $(NATIVE_APP)-unstripped

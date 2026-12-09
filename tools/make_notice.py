@@ -63,6 +63,7 @@ def main():
         "Head-unit risk and disclaimer\n\n" + (ROOT / "DISCLAIMER.md").read_text().split("\n", 2)[2],
         "MPL-2.0: this application and the NBT App SDK (https://github.com/NBTFoundry/sdk)\n\n"
         + (ROOT / "LICENSES/MPL-2.0.txt").read_text(),
+        (ROOT / "legal/fireplace.txt").read_text(),
         *lvgl_parts(ROOT / "third_party/lvgl"),
         sdk_notices,
         "picolibc, the C library of the NBT toolchain's runtime, linked statically "

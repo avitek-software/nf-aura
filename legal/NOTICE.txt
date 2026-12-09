@@ -407,6 +407,32 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 ========================================================================
 
+Fireplace: photographic animation
+
+“Kaminfeuer”, © Larvis, 2015
+Original: https://commons.wikimedia.org/wiki/File:Kaminfeuer.webm
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Aura's visual adaptation (assets/fireplace_frames.nv12.gz) is distributed
+under the same CC BY-SA 4.0 license. It crops the hearth to a panorama,
+grades the image, darkens the sides, crossfades a forward loop and packs
+the frames as 8-bit Y'CbCr 4:2:0. The recording's audio is not used.
+
+Fireplace: crackle
+
+"FIREBurn_Fireplace 5" (sound 2857), recorded by Joseph Sardin
+Original: https://bigsoundbank.com/sound-2857-fireplace-5.html
+License: Creative Commons CC0 1.0 Universal (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Aura uses an 8 s excerpt, mono at 22050 Hz, crossfaded into a seamless
+loop (assets/fireplace_crackle.s16le). Credit is not required by CC0;
+it is given here as the author asks: "Additional sounds: Joseph SARDIN -
+BigSoundBank.com".
+
+========================================================================
+
 LVGL, the widgets and their software renderer (third_party/lvgl)
 https://github.com/lvgl/lvgl
 
