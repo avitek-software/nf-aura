@@ -207,16 +207,33 @@ class UserLaunchTest(unittest.TestCase):
         knob = Knob(self.controller)
         knob.turn(1)  # any input ends the welcome, and chooses nothing yet
         app.wait(r"screen: list", timeout=3)
-        knob.turn(1)
-        knob.tap(PUSH)  # the second card is listed, not made
-        app.wait(r"Fireplace: not made yet", timeout=3)
-        knob.turn(-1)
+        knob.turn(2)
+        knob.tap(PUSH)  # Waterfall is listed, not made
+        app.wait(r"Waterfall: not made yet", timeout=3)
+        knob.turn(-2)
         knob.tap(PUSH)
         app.wait(r"screen: scene Spectrum", timeout=3)
         time.sleep(0.5)  # frames of the scene are drawn
         self.assertIsNone(app.proc.poll(), app.seen[-20:])
         knob.tap(BACK)
         app.wait(r"screen: list", timeout=3)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_the_knob_opens_fireplace_and_goes_back(self):
+        app = self.start()
+        knob = Knob(self.controller)
+        knob.tap(PUSH)
+        app.wait(r"screen: list", timeout=3)
+        app.wait(r"fireplace: frames loaded", timeout=5)  # after ready, a few each loop
+        knob.turn(1)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Fireplace", timeout=3)
+        app.wait(r"crackle: would play, no audio output", timeout=3)  # on by default; no device in tests
+        time.sleep(0.5)
+        self.assertIsNone(app.proc.poll(), app.seen[-20:])
+        knob.tap(BACK)
+        app.wait(r"screen: list", timeout=3)
+        app.wait(r"crackle: would stop, no audio output", timeout=3)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_the_back_arrow_in_the_scene_goes_back_to_the_list(self):
@@ -243,6 +260,81 @@ class UserLaunchTest(unittest.TestCase):
         app.wait(r"microphone: asked on, unavailable", timeout=3)
         knob.tap(PUSH)
         app.wait(r"microphone: asked off, unavailable", timeout=3)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_quick_turns_and_presses_reach_the_colour_control_in_order(self):
+        app = self.start()
+        knob = Knob(self.controller)
+        knob.tap(PUSH)
+        app.wait(r"screen: list", timeout=3)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Spectrum", timeout=3)
+        # A controller can queue the whole gesture between two draws.
+        knob.turn(1)
+        for _ in range(2):  # open the strip, then its slider
+            knob.send(PUSH)
+            knob.send()
+        knob.turn(-60)
+        knob.send(PUSH)
+        knob.send()
+        app.wait(r"spectrum colour: manual #ff0000", timeout=3)
+        self.assertEqual(app.stop(), 0)
+
+    def test_spectrum_colour_commits_but_does_not_save_a_cancelled_preview(self):
+        app = self.start()
+        knob = Knob(self.controller)
+        knob.tap(PUSH)
+        app.wait(r"screen: list", timeout=3)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Spectrum", timeout=3)
+        knob.turn(1)
+        knob.tap(PUSH)
+        knob.tap(PUSH)  # edit the hue
+        knob.turn(-60)  # clamp to red; the default is 219 degrees
+        knob.tap(PUSH)
+        app.wait(r"spectrum colour: manual #ff0000", timeout=3)
+        knob.tap(PUSH)
+        knob.turn(24)  # preview green, still on screen when the app stops
+        time.sleep(0.5)
+        self.assertEqual(app.stop(), 0)
+        # A new manager launch has its own controller, never queued releases
+        # or sequence numbers from the previous session.
+        self.controller.close()
+        self.controller_app.close()
+        self.controller_app, self.controller = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        app = self.start()
+        app.wait(r"spectrum colour: manual #ff0000", timeout=3)
+        knob = Knob(self.controller)
+        knob.tap(PUSH)
+        app.wait(r"screen: list", timeout=3)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Spectrum", timeout=3)
+        knob.turn(1)
+        knob.tap(PUSH)
+        knob.turn(1)  # Default blue
+        knob.tap(PUSH)
+        app.wait(r"spectrum colour: default #4d8cff", timeout=3)
+        self.assertEqual(app.stop(), 0)
+        app = self.start()
+        app.wait(r"spectrum colour: default #4d8cff", timeout=3)
+        self.assertEqual(app.stop(), 0)
+
+    def test_a_push_in_fireplace_toggles_the_crackle(self):
+        app = self.start()
+        knob = Knob(self.controller)
+        knob.tap(PUSH)
+        app.wait(r"screen: list", timeout=3)
+        app.wait(r"fireplace: frames loaded", timeout=5)  # opens only once they are up
+        knob.turn(1)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Fireplace", timeout=3)
+        app.wait(r"crackle: would play, no audio output", timeout=3)
+        knob.tap(PUSH)  # sound control
+        app.wait(r"crackle: sound off", timeout=3)
+        app.wait(r"crackle: would stop, no audio output", timeout=3)
+        knob.tap(PUSH)
+        app.wait(r"crackle: sound on", timeout=3)
+        app.wait(r"crackle: would play, no audio output", timeout=3)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_the_theme_comes_from_the_cars_make(self):
@@ -289,7 +381,7 @@ class UserLaunchTest(unittest.TestCase):
             knob = Knob(self.controller)
             knob.turn(1)
             app.wait(r"screen: list", timeout=3)
-            knob.turn(1)  # off the spectrum's card: its preview settles, then nothing moves
+            knob.turn(2)  # Waterfall: no made-scene preview moves there
             time.sleep(3.0)  # the settling (under two seconds) and the counter's last change
             app.drain()  # from here on: the list at rest
             self.frames(app)  # a second that may have begun before this moment
@@ -297,7 +389,7 @@ class UserLaunchTest(unittest.TestCase):
                 moved, loops, shown = self.frames(app)
                 self.assertEqual((moved, shown), (0, 0), f"show_fps={show_fps}")
                 self.assertGreater(loops, 5)  # the loop itself goes on: the heartbeat does
-            knob.turn(-1)
+            knob.turn(-2)
             knob.tap(PUSH)
             app.wait(r"screen: scene Spectrum", timeout=3)
             self.frames(app)  # the second the scene opened in

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 /* Where the driver is in Aura and what the controller does there: the
  * welcome, the list of scenes, a scene with its panel. Turn moves, push
- * enters, BACK goes back. A scene's panel has two places, the back arrow and
- * the microphone: turn chooses, push does it. */
+ * enters, BACK goes back. Spectrum also has a sheet for choosing its colour. */
 #ifndef AURA_CORE_NAVIGATOR_HPP
 #define AURA_CORE_NAVIGATOR_HPP
 
 #include <stdint.h>
+
+#include "core/spectrum_colour.hpp"
 
 namespace aura {
 
@@ -14,15 +15,24 @@ enum SceneId { kSceneSpectrum = 0, kSceneFireplace, kSceneWaterfall, kSceneCount
 
 struct SceneInfo {
   const char* name;
-  bool available; /* false: listed, not made yet */
+  bool available;   /* false: listed, not made yet */
+  bool has_mic;     /* action: microphone / demo signal */
+  bool has_sound;   /* action: scene sound on / off */
+  bool has_colours; /* a colour sheet after the action */
 };
 
 const SceneInfo& scene_info(int scene);
+/* True when a push on the scene's action controls its microphone or sound. */
+bool scene_has_action(int scene);
 
 class Navigator {
  public:
   enum Screen { kWelcome = 0, kList, kScene };
-  enum Focus { kFocusBack = 0, kFocusMic };
+  enum Focus { kFocusBack = 0, kFocusAction, kFocusColours };
+  using ColourFocus = SpectrumColour::Focus;
+  static constexpr ColourFocus kColourSlider = SpectrumColour::kColourSlider;
+  static constexpr ColourFocus kColourDefault = SpectrumColour::kColourDefault;
+  static constexpr ColourFocus kColourAmbient = SpectrumColour::kColourAmbient;
 
   Navigator();
   /* Time passing: the welcome ends, a scene's panel hides. */
@@ -34,25 +44,43 @@ class Navigator {
   Screen screen() const { return screen_; }
   /* The scene chosen in the list, and the one shown. */
   int selected() const { return selected_; }
-  /* A scene's panel (the back arrow, its name, the microphone) shows on any
-   * input and hides after a few seconds. */
+  /* The panel hides after inactivity, except while its colour sheet is open. */
   bool panel_visible() const { return screen_ == kScene && panel_ms_ > 0; }
   /* The place in the panel a push acts on. */
   Focus panel_focus() const { return focus_; }
-  /* True once after a push on the microphone: switch it. */
-  bool take_mic_toggle();
-  /* True once after a push on a scene that is not made yet. */
+  bool colour_open() const { return colours_.sheet_ != SpectrumColour::kClosed; }
+  bool colour_editing() const { return colours_.sheet_ == SpectrumColour::kEditing; }
+  ColourFocus colour_focus() const { return colours_.focus_; }
+  const SpectrumColour& colours() const { return colours_; }
+  SpectrumColour& colours() { return colours_; }
+  /* True once after a push on the microphone or sound control. */
+  bool take_action();
+  /* True once after a push on a scene that cannot be opened now. */
   bool take_refused();
+  /* A made scene whose pictures are still loading: a push on it is refused
+   * until set_loaded(). */
+  void set_loading(int scene);
+  void set_loaded(int scene);
+  /* A made scene that cannot be drawn after all (its pictures failed to
+   * load): the list keeps it, a push on it is refused, and if it is on
+   * screen the list comes back. */
+  void withdraw(int scene);
+  bool can_open(int scene) const;
+  bool withdrawn(int scene) const { return scene >= 0 && scene < kSceneCount && withdrawn_[scene]; }
 
  private:
   void show_panel();
+  void enter_scene();
 
   Screen screen_;
   int selected_;
   Focus focus_;
   uint32_t welcome_ms_;
   uint32_t panel_ms_;
-  bool mic_toggle_, refused_;
+  bool action_, refused_;
+  bool loading_[kSceneCount];
+  bool withdrawn_[kSceneCount];
+  SpectrumColour colours_;
 };
 
 }  // namespace aura

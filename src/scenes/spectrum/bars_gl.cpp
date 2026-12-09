@@ -59,14 +59,14 @@ bool BarsGl::init() {
   return true;
 }
 
-void BarsGl::draw(const Bars& bars, bool reflections) {
-  draw_row(bars.heights(), bars.peaks(), scene_layout(), reflections);
+void BarsGl::draw(const Bars& bars, bool reflections, uint32_t colour) {
+  draw_row(bars.heights(), bars.peaks(), scene_layout(), reflections, colour);
 }
 
 void BarsGl::draw_row(const float* heights, const float* peaks, const BarLayout& layout,
-                      bool reflections) {
+                      bool reflections, uint32_t colour) {
   if (!program_ || !vbo_ || layout.count <= 0 || layout.count > kBands) return;
-  const BarGeometry g = build_bars(heights, peaks, layout, reflections, vertices_);
+  const BarGeometry g = build_bars(heights, peaks, layout, reflections, vertices_, colour);
   const size_t count = g.opaque + g.reflection;
 
   glDisable(GL_DEPTH_TEST);

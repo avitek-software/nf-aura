@@ -90,10 +90,23 @@ void every_corner_of_a_bar_its_mark_and_its_reflection_is_where_the_layout_says(
   CHECK(v[2 * q].r > v[4].r && v[2 * q].g > v[4].g);
 }
 
+void a_red_choice_tints_the_whole_bar_including_marks_and_reflections() {
+  check::current = __func__;
+  const aura::BarLayout one = aura::box_layout(1, -1.0f, -0.5f, 1.0f, 0.5f);
+  const float h[] = {0.8f};
+  aura::BarVertex v[3 * aura::kVerticesPerQuad];
+  const aura::BarGeometry g = aura::build_bars(h, h, one, true, v, 0xff0000u);
+  for (size_t i = 0; i < g.opaque + g.reflection; ++i) {
+    CHECK(v[i].r > v[i].g && v[i].g == v[i].b);
+  }
+  CHECK(v[0].r < v[2].r && v[2].g < v[aura::kVerticesPerQuad].g);
+}
+
 }  // namespace
 
 void run_scenes_spectrum_bars_geometry_tests() {
   every_corner_of_a_bar_its_mark_and_its_reflection_is_where_the_layout_says();
   the_bars_are_a_soft_blue_whatever_the_cars_colour();
   a_cards_bars_are_the_scenes_bars_in_a_box();
+  a_red_choice_tints_the_whole_bar_including_marks_and_reflections();
 }

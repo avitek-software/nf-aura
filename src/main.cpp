@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 /* Aura: calm animated scenes for the head unit's screen, on the NBT App SDK.
- * A welcome, a horizontal list of scenes, then the scene: the first is a
- * spectrum of bars. The scene draws with OpenGL ES 2 (scenes/spectrum/); the
- * panels over it are LVGL widgets (ui/) that gl/display_gl.cpp blends on
- * top. Turn chooses, push opens; in a scene, turn chooses between the back
- * arrow and the microphone and push does it. BACK goes back and a long BACK
- * hold quits. */
+ * A welcome, a horizontal list of scenes, then the scene. Spectrum draws
+ * bars; Fireplace a fire with optional crackle. The scene draws with OpenGL
+ * ES 2; the panels over it are LVGL widgets (ui/) that gl/display_gl.cpp
+ * blends on top. Turn chooses, push opens; in a scene, turn chooses between
+ * the back arrow, the scene's action and (in Spectrum) its colours. BACK
+ * goes back and a long BACK hold quits. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,8 +18,6 @@
 #include "nbt/app/lifecycle.hpp"
 #include "nbt/app/log.hpp"
 #include "nbt/app/video.hpp"
-#include "nbt/controller/input.hpp"
-#include "nbt/frontend/pad_profiles.hpp"
 
 #include "core/audio_source.hpp"
 #include "core/navigator.hpp"
@@ -27,16 +25,19 @@
 #include "core/theme.hpp"
 #include "gl/backdrop.hpp"
 #include "gl/display_gl.hpp"
+#include "platform/colour_preference.hpp"
+#include "platform/crackle.hpp"
 #include "platform/frame_timing.hpp"
+#include "platform/scene_input.hpp"
+#include "scenes/fireplace/fire.hpp"
+#include "scenes/fireplace/fire_gl.hpp"
+#include "scenes/fireplace/preview.hpp"
 #include "scenes/spectrum/bars.hpp"
 #include "scenes/spectrum/bars_gl.hpp"
 #include "scenes/spectrum/preview.hpp"
 #include "ui/ui.hpp"
 
 namespace {
-
-using nbt::frontend::Binding;
-using nbt::frontend::PadMapper;
 
 /* The panel's size, for a health check: it has no window. */
 const int kPanelWidth = 1280, kPanelHeight = 480;
@@ -73,70 +74,6 @@ void log_settings(const char* what, const Config& config) {
                      config.debug_log ? "on" : "off");
 }
 
-/* --- Controls: the knob and the tilts turn, a push pushes, a BACK tap goes
- * back; the desktop's arrows, Return and Backspace do the same. --- */
-enum Action { kActionPrevious = 0, kActionNext, kActionPush, kActionBack };
-
-const Binding kControllerKeys[] = {{NBT_CONTROLLER_PUSH, kActionPush},
-                                   {NBT_CONTROLLER_TILT_LEFT, kActionPrevious},
-                                   {NBT_CONTROLLER_TILT_UP, kActionPrevious},
-                                   {NBT_CONTROLLER_TILT_RIGHT, kActionNext},
-                                   {NBT_CONTROLLER_TILT_DOWN, kActionNext}};
-/* The knob's detents come one by one from the event (on_controller), so the
- * profile binds no pulse to them. */
-const nbt::frontend::ControllerProfile kController = {
-    kControllerKeys,
-    sizeof(kControllerKeys) / sizeof(kControllerKeys[0]),
-    nbt::frontend::kNoAction,
-    nbt::frontend::kNoAction,
-    0,
-    kActionBack,
-    0};
-
-const Binding kKeys[] = {
-    {nbt::app::kHostKeyLeft, kActionPrevious}, {nbt::app::kHostKeyUp, kActionPrevious},
-    {nbt::app::kHostKeyRight, kActionNext},    {nbt::app::kHostKeyDown, kActionNext},
-    {nbt::app::kHostKeyReturn, kActionPush},   {nbt::app::kHostKeyBackspace, kActionBack}};
-const nbt::frontend::KeyboardProfile kKeyboard = {kKeys, sizeof(kKeys) / sizeof(kKeys[0]), 0};
-
-const nbt::frontend::Profiles kProfiles = {{NULL, NULL, NULL, NULL}, &kController, &kKeyboard};
-
-/* What the driver did since the last frame. */
-class Presses : public nbt::app::InputSink {
- public:
-  Presses() : turned_(0), pushes_(0), backs_(0) {}
-  void on_action(const nbt::app::InputAction& action) {
-    if (action.type != nbt::app::InputAction::kKeyDown) return;
-    if (action.value == kActionPrevious) --turned_;
-    if (action.value == kActionNext) ++turned_;
-    if (action.value == kActionPush) ++pushes_;
-    if (action.value == kActionBack) ++backs_;
-  }
-  void add_turn(int detents) { turned_ += detents; }
-  void apply(aura::Navigator* nav) {
-    if (turned_) nav->turn(turned_);
-    for (; pushes_ > 0; --pushes_) nav->push();
-    for (; backs_ > 0; --backs_) nav->back();
-    turned_ = 0;
-  }
-
- private:
-  int turned_, pushes_, backs_;
-};
-
-struct Inputs {
-  PadMapper* mapper;
-  Presses* presses;
-  uint64_t now;
-};
-
-void on_controller(void* context, const nbt_controller_wire_state& state,
-                   const nbt::controller::Event& event) {
-  Inputs* in = static_cast<Inputs*>(context);
-  in->presses->add_turn(event.rotation);
-  in->mapper->controller(state, event, in->now);
-}
-
 uint32_t tick_ms() {
   return static_cast<uint32_t>(nbt::app::monotonic_ms());
 }
@@ -167,43 +104,66 @@ void log_screen(const aura::Navigator& nav) {
   }
 }
 
+void log_colour(const aura::SpectrumColour& colour) {
+  const char* mode = colour.mode() == aura::SpectrumColour::kManual    ? "manual"
+                     : colour.mode() == aura::SpectrumColour::kAmbient ? "ambient"
+                                                                       : "default";
+  nbt::app::log_info("spectrum colour: %s #%06x", mode, static_cast<unsigned>(colour.active_rgb()));
+}
+
+aura::UiState panel_state(const aura::Navigator& nav, const aura::AudioSource& source,
+                          const aura::Crackle& crackle, const Config& config, unsigned fps) {
+  const aura::SpectrumColour& colour = nav.colours();
+  const aura::SceneInfo& info = aura::scene_info(nav.selected());
+  const bool reachable =
+      info.has_mic ? source.mic_state() != aura::AudioSource::kMicUnavailable : crackle.available();
+  unsigned openable = 0;
+  for (int i = 0; i < aura::kSceneCount; ++i) openable |= nav.can_open(i) ? 1u << i : 0u;
+  const aura::UiState state = {nav.screen(),       nav.selected(),
+                               openable,           nav.panel_visible(),
+                               nav.panel_focus(),  source.mic_state(),
+                               crackle.wanted(),   reachable,
+                               config.show_fps,    fps,
+                               nav.colour_open(),  nav.colour_editing(),
+                               colour.available(), nav.colour_focus(),
+                               colour.mode(),      colour.hue(),
+                               colour.active_rgb()};
+  return state;
+}
+
 /* The status line NBT Manager and the phone show: at most 24 characters. */
 void status_line(const aura::Navigator& nav, const aura::AudioSource& source, char* out,
                  size_t size) {
   if (nav.screen() == aura::Navigator::kScene) {
-    snprintf(out, size, "%s (%s)", aura::scene_info(nav.selected()).name,
-             source.active() == aura::AudioSource::kMic ? "mic" : "demo");
+    const aura::SceneInfo& info = aura::scene_info(nav.selected());
+    if (info.has_mic) {
+      snprintf(out, size, "%s (%s)", info.name,
+               source.active() == aura::AudioSource::kMic ? "mic" : "demo");
+    } else {
+      snprintf(out, size, "%s", info.name);
+    }
   } else {
     snprintf(out, size, "Scenes");
   }
 }
 
-/* The desktop build's window: its keys are the controller's, Escape and the
- * close button stop the app. */
-void poll_window(nbt::app::VideoEgl* video, PadMapper* mapper, nbt::app::Lifecycle* lifecycle) {
-  nbt::app::HostEvent event;
-  while (video->poll_event(&event)) {
-    const bool key =
-        event.type == nbt::app::HostEvent::kKeyDown || event.type == nbt::app::HostEvent::kKeyUp;
-    if (event.type == nbt::app::HostEvent::kClose ||
-        (event.type == nbt::app::HostEvent::kKeyDown && event.key == nbt::app::kHostKeyEscape)) {
-      lifecycle->request_stop();
-    } else if (key) {
-      mapper->host_key(event.key, event.type == nbt::app::HostEvent::kKeyDown);
-    }
-  }
+/* A card's preview box in window coordinates (-1 to 1, y up). */
+bool preview_box_ndc(const aura::Ui& ui, int scene, int width, int height, float* x0, float* y0,
+                     float* x1, float* y1) {
+  int left = 0, top = 0, right = 0, bottom = 0;
+  if (!ui.preview_box(scene, &left, &top, &right, &bottom)) return false;
+  const float w = static_cast<float>(width), h = static_cast<float>(height);
+  *x0 = static_cast<float>(left) / w * 2.0f - 1.0f;
+  *y0 = 1.0f - static_cast<float>(bottom) / h * 2.0f;
+  *x1 = static_cast<float>(right) / w * 2.0f - 1.0f;
+  *y1 = 1.0f - static_cast<float>(top) / h * 2.0f;
+  return true;
 }
 
-/* Where the spectrum's card leaves room for its three bars, in the window's
- * own coordinates (-1 to 1, y up). False when the card has no such room. */
 bool preview_row_of(const aura::Ui& ui, int width, int height, aura::BarLayout* row) {
-  int left = 0, top = 0, right = 0, bottom = 0;
-  if (!ui.preview_box(aura::kSceneSpectrum, &left, &top, &right, &bottom)) return false;
-  const float w = static_cast<float>(width), h = static_cast<float>(height);
-  *row = aura::box_layout(aura::kPreviewBars, static_cast<float>(left) / w * 2.0f - 1.0f,
-                          1.0f - static_cast<float>(bottom) / h * 2.0f,
-                          static_cast<float>(right) / w * 2.0f - 1.0f,
-                          1.0f - static_cast<float>(top) / h * 2.0f);
+  float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+  if (!preview_box_ndc(ui, aura::kSceneSpectrum, width, height, &x0, &y0, &x1, &y1)) return false;
+  *row = aura::box_layout(aura::kPreviewBars, x0, y0, x1, y1);
   return true;
 }
 
@@ -218,6 +178,7 @@ void clear_to(uint32_t colour) {
 struct Stage {
   aura::Backdrop* backdrop;
   aura::BarsGl* spectrum;
+  aura::FireGl* fireplace;
   aura::DisplayGl* display;
   int width, height;
   uint32_t background;
@@ -225,26 +186,74 @@ struct Stage {
 
 struct Picture {
   aura::Navigator::Screen screen;
+  int scene;
+  uint32_t spectrum_colour;
   const aura::Bars* bars;
-  bool reflections;
-  const aura::Preview* preview; /* NULL: the list has none */
-  const aura::BarLayout* preview_row;
+  const aura::Fire* fire;
+  aura::Quality::Level quality; /* reflections only at full quality */
+  const aura::Preview* spectrum_preview;
+  const aura::BarLayout* spectrum_row;
+  const aura::FireplacePreview* fire_preview;
+  float fire_x0, fire_y0, fire_x1, fire_y1;
 };
 
 /* One frame, back to front: the ground, the scene, the panels, and on the
- * list the card's preview over its card. The welcome stands on the dark
- * ground; the list and the scenes on the backdrop. */
+ * list each made scene's preview over its card. */
 void draw(const Stage& stage, const Picture& picture) {
   glViewport(0, 0, stage.width, stage.height);
-  clear_to(stage.background);
-  if (picture.screen != aura::Navigator::kWelcome) stage.backdrop->draw();
+  const bool hearth =
+      picture.screen == aura::Navigator::kScene && picture.scene == aura::kSceneFireplace;
+  const bool reflections = picture.quality == aura::Quality::kFull;
+  clear_to(hearth ? 0x030304u : stage.background);
+  if (!hearth && picture.screen != aura::Navigator::kWelcome) stage.backdrop->draw();
   if (picture.screen == aura::Navigator::kScene) {
-    stage.spectrum->draw(*picture.bars, picture.reflections);
+    if (picture.scene == aura::kSceneSpectrum) {
+      stage.spectrum->draw(*picture.bars, reflections, picture.spectrum_colour);
+    } else if (picture.scene == aura::kSceneFireplace) {
+      stage.fireplace->draw(*picture.fire, picture.quality);
+    }
   }
   stage.display->draw(stage.width, stage.height);
-  if (picture.screen == aura::Navigator::kList && picture.preview) {
-    stage.spectrum->draw_row(picture.preview->heights(), picture.preview->peaks(),
-                             *picture.preview_row, picture.reflections);
+  if (picture.screen == aura::Navigator::kList) {
+    if (picture.spectrum_preview) {
+      stage.spectrum->draw_row(picture.spectrum_preview->heights(),
+                               picture.spectrum_preview->peaks(), *picture.spectrum_row,
+                               reflections, picture.spectrum_colour);
+    }
+    if (picture.fire_preview) {
+      stage.fireplace->draw_preview(picture.fire_preview->fire(), picture.fire_x0, picture.fire_y0,
+                                    picture.fire_x1, picture.fire_y1);
+    }
+  }
+}
+
+/* A push on the scene's action: the microphone, or the scene's own sound. */
+void take_action(const aura::Navigator& nav, aura::AudioSource* source, aura::Crackle* crackle) {
+  const aura::SceneInfo& info = aura::scene_info(nav.selected());
+  if (info.has_mic) {
+    source->set_mic_wanted(!source->mic_wanted());
+    nbt::app::log_info("microphone: asked %s, %s", source->mic_wanted() ? "on" : "off",
+                       mic_name(source->mic_state()));
+  } else if (info.has_sound) {
+    crackle->set_wanted(!crackle->wanted());
+  }
+}
+
+/* Fireplace's frames go up a few at a time after ready, while the welcome
+ * shows: all 72 before ready (about 19 MiB) could hold ready past 5 s on the
+ * head unit. If they fail, Fireplace is withdrawn and the rest goes on. */
+const int kFramesPerLoop = 4;
+
+void load_fireplace(aura::FireGl* fireplace, aura::Navigator* nav, bool* loading) {
+  if (!*loading) return;
+  if (!fireplace->upload(kFramesPerLoop)) {
+    *loading = false;
+    nav->withdraw(aura::kSceneFireplace);
+    nbt::app::log_info("fireplace: withdrawn, its frames could not be loaded");
+  } else if (fireplace->ready()) {
+    *loading = false;
+    nav->set_loaded(aura::kSceneFireplace);
+    nbt::app::log_info("fireplace: frames loaded");
   }
 }
 
@@ -288,26 +297,55 @@ int main(int argc, char** argv) {
   aura::DisplayGl display;
   aura::Ui ui;
   aura::BarsGl spectrum;
+  aura::FireGl fireplace;
   aura::Backdrop backdrop;
+  aura::Crackle crackle;
   if (!display.init(width, height, user) || !ui.init(width, height, theme) ||
       (user && (!spectrum.init() || !backdrop.init(width, height)))) {
     nbt::app::log_info("the screens could not be built (%dx%d)", width, height);
     return 1;
   }
-  const Stage stage = {&backdrop, &spectrum, &display, width, height, theme.background};
-  aura::Preview preview;
-  aura::BarLayout preview_row = aura::scene_layout();
-  const bool has_preview = preview_row_of(ui, width, height, &preview_row);
+  if (user) crackle.init(); /* false without a device: the scene still runs */
+  const Stage stage = {&backdrop, &spectrum, &fireplace, &display, width, height, theme.background};
+  aura::Preview spectrum_preview;
+  aura::FireplacePreview fire_preview;
+  aura::BarLayout spectrum_row = aura::scene_layout();
+  const bool has_spectrum_preview = preview_row_of(ui, width, height, &spectrum_row);
+  float fire_x0 = 0, fire_y0 = 0, fire_x1 = 0, fire_y1 = 0;
+  const bool has_fire_preview = preview_box_ndc(ui, aura::kSceneFireplace, width, height, &fire_x0,
+                                                &fire_y0, &fire_x1, &fire_y1);
   aura::Navigator nav;
+  bool fireplace_loading = user && fireplace.init(width, height);
+  if (fireplace_loading) {
+    nav.set_loading(aura::kSceneFireplace);
+  } else if (user) {
+    nav.withdraw(aura::kSceneFireplace);
+    nbt::app::log_info("fireplace: withdrawn, it could not be set up");
+  }
+  aura::ColourPreference preference;
+  if (user) preference.load(lifecycle.data_dir(), &nav.colours());
   /* A different evening each start; the logic itself is fixed by its seed. */
-  aura::AudioSource source(static_cast<uint32_t>(nbt::app::monotonic_ms()) | 1u);
+  const uint32_t seed = static_cast<uint32_t>(nbt::app::monotonic_ms()) | 1u;
+  aura::AudioSource source(seed);
   aura::Bars bars;
+  aura::Fire fire(seed ^ 0x9E3779B9u);
   uint32_t budget_ms = aura::late_after_ms(period_ms(config));
   aura::Quality quality(budget_ms);
   aura::FrameTiming timing(budget_ms);
-  aura::UiState state = {nav.screen(),       nav.selected(),  false, nav.panel_focus(),
-                         source.mic_state(), config.show_fps, 0};
-  Picture picture = {nav.screen(), &bars, true, has_preview ? &preview : NULL, &preview_row};
+  aura::UiState state = panel_state(nav, source, crackle, config, 0);
+  Picture picture = {nav.screen(),
+                     nav.selected(),
+                     state.colour_rgb,
+                     &bars,
+                     &fire,
+                     quality.level(),
+                     has_spectrum_preview ? &spectrum_preview : NULL,
+                     &spectrum_row,
+                     has_fire_preview ? &fire_preview : NULL,
+                     fire_x0,
+                     fire_y0,
+                     fire_x1,
+                     fire_y1};
   ui.show(state);
   lv_refr_now(NULL);
   if (display.take_frame() && user) {
@@ -317,6 +355,7 @@ int main(int argc, char** argv) {
   nbt::app::log_info("ready, %dx%d, caps %s", width, height, lifecycle.bridge_caps());
   nbt::app::log_info("theme %s, microphone %s", theme.name, mic_name(source.mic_state()));
   log_settings("settings", config);
+  if (user) log_colour(nav.colours());
   log_screen(nav);
   if (!lifecycle.send_ready()) return 1;
   nbt::app::log_stage("running");
@@ -324,11 +363,7 @@ int main(int argc, char** argv) {
   /* 4. The loop, once per frame: input, the way through the screens, the
    * signal and the bars, the heartbeat with the status line and the settings,
    * then a frame when something on it changed. */
-  PadMapper mapper(kProfiles);
-  Presses presses;
-  mapper.set_sink(&presses);
-  nbt::controller::Input controller;
-  Inputs inputs = {&mapper, &presses, 0};
+  aura::SceneInput inputs(nav);
   aura::Levels levels;
   uint64_t last = nbt::app::monotonic_ms();
   uint64_t fps_since = last;
@@ -339,40 +374,43 @@ int main(int argc, char** argv) {
     const uint64_t now = nbt::app::monotonic_ms();
     const uint32_t dt = static_cast<uint32_t>(now - last);
     last = now;
-    inputs.now = now;
-    if (lifecycle.controller_fd() >= 0) {
-      controller.poll(lifecycle.controller_fd(), &on_controller, &inputs);
-    }
-    if (user) poll_window(&video, &mapper, &lifecycle);
-    if (mapper.poll(now) == nbt::frontend::kCommandQuit) {
-      nbt::app::log_info("BACK held: closing");
-      lifecycle.request_stop();
-    }
-
     const aura::Navigator::Screen screen_before = nav.screen();
-    presses.apply(&nav);
-    nav.step(dt);
-    if (nav.take_mic_toggle()) {
-      source.set_mic_wanted(!source.mic_wanted());
-      nbt::app::log_info("microphone: asked %s, %s", source.mic_wanted() ? "on" : "off",
-                         mic_name(source.mic_state()));
+    const aura::SpectrumColour::Mode saved_mode = nav.colours().committed_mode();
+    const int saved_hue = nav.colours().committed_hue();
+    load_fireplace(&fireplace, &nav, &fireplace_loading);
+    inputs.poll(lifecycle, user ? &video : NULL, now);
+    if (nav.colours().committed_mode() != saved_mode ||
+        nav.colours().committed_hue() != saved_hue) {
+      log_colour(nav.colours());
+      if (user) preference.save_if_changed(nav.colours());
     }
+    nav.step(dt);
+    if (nav.take_action()) take_action(nav, &source, &crackle);
     if (nav.take_refused()) {
-      nbt::app::log_info("%s: not made yet", aura::scene_info(nav.selected()).name);
+      const aura::SceneInfo& info = aura::scene_info(nav.selected());
+      nbt::app::log_info("%s: %s", info.name,
+                         !info.available                 ? "not made yet"
+                         : nav.withdrawn(nav.selected()) ? "withdrawn"
+                                                         : "not ready");
     }
     if (nav.screen() != screen_before) log_screen(nav);
     const bool in_scene = nav.screen() == aura::Navigator::kScene;
     /* What is reported of a scene's frames is counted from its first one. */
     if (in_scene && screen_before != aura::Navigator::kScene) timing.restart();
     const bool on_list = nav.screen() == aura::Navigator::kList;
-    if (in_scene) {
+    if (in_scene && nav.selected() == aura::kSceneSpectrum) {
       source.step(dt, &levels);
       bars.step(levels, dt);
+    } else if (in_scene && nav.selected() == aura::kSceneFireplace) {
+      fire.step(dt);
     }
-    /* On the list, the chosen card's preview moves; left, it settles. Its
-     * step says whether there is a new picture of it to draw. */
-    const bool preview_moved =
-        on_list && has_preview && preview.step(dt, nav.selected() == aura::kSceneSpectrum);
+    crackle.set_active(in_scene && nav.selected() == aura::kSceneFireplace);
+    /* On the list, the chosen card's preview moves; left, it settles. */
+    const bool spectrum_moved = on_list && has_spectrum_preview &&
+                                spectrum_preview.step(dt, nav.selected() == aura::kSceneSpectrum);
+    const bool fire_moved = on_list && has_fire_preview &&
+                            fire_preview.step(dt, nav.selected() == aura::kSceneFireplace);
+    const bool preview_moved = spectrum_moved || fire_moved;
 
     char status[32];
     status_line(nav, source, status, sizeof(status));
@@ -392,12 +430,7 @@ int main(int argc, char** argv) {
     }
     (void)lifecycle.consume_show_requested(); /* always on screen: nothing to bring forward */
 
-    state.screen = nav.screen();
-    state.selected = nav.selected();
-    state.panel = nav.panel_visible();
-    state.focus = nav.panel_focus();
-    state.mic = source.mic_state();
-    state.show_fps = config.show_fps;
+    state = panel_state(nav, source, crackle, config, state.fps);
     /* The panels change in the frame the scene under them does: LVGL's own
      * refresh would come up to a period later, and a frame in between would
      * show the new scene under the old panels. */
@@ -415,7 +448,9 @@ int main(int argc, char** argv) {
     frame_owed = frame_owed || in_scene || preview_moved;
     if (user && (panels_drew || (frame_owed && quality.draws(frame_number)))) {
       picture.screen = nav.screen();
-      picture.reflections = quality.level() == aura::Quality::kFull;
+      picture.scene = nav.selected();
+      picture.spectrum_colour = state.colour_rgb;
+      picture.quality = quality.level();
       draw(stage, picture);
       const uint64_t drawn = aura::FrameTiming::now_us();
       video.swap();
@@ -449,6 +484,9 @@ int main(int argc, char** argv) {
 
   /* 5. A clean end: status 0 when asked to stop. */
   nbt::app::log_stage("closing");
+  crackle.shutdown();
+  preference.finish();
+  fireplace.shutdown();
   spectrum.shutdown();
   backdrop.shutdown();
   display.shutdown();

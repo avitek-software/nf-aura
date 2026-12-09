@@ -9,37 +9,15 @@
 
 #include "core/colour.hpp"
 #include "look/card.hpp"
+#include "ui/panel_widgets.hpp"
 
 namespace aura {
 namespace {
-
-lv_obj_t* obj(void* p) {
-  return static_cast<lv_obj_t*>(p);
-}
 
 void log_print(lv_log_level_t level, const char* text) {
   (void)level;
   const size_t length = strcspn(text, "\n");
   nbt::app::log_info("lvgl: %.*s", static_cast<int>(length), text);
-}
-
-/* A plain box: no background, border, padding or scrolling of its own. */
-lv_obj_t* box(lv_obj_t* parent, int width, int height) {
-  lv_obj_t* o = lv_obj_create(parent);
-  if (!o) return NULL;
-  lv_obj_remove_style_all(o);
-  lv_obj_set_size(o, width, height);
-  lv_obj_set_scrollable(o, false);
-  return o;
-}
-
-lv_obj_t* text(lv_obj_t* parent, const char* string, const lv_font_t* font, uint32_t colour) {
-  lv_obj_t* label = lv_label_create(parent);
-  if (!label) return NULL;
-  lv_label_set_text(label, string);
-  lv_obj_set_style_text_font(label, font, 0);
-  lv_obj_set_style_text_color(label, lv_color_hex(colour), 0);
-  return label;
 }
 
 /* The word on a card whose scene is not made yet: the light blue of BMW M. */
@@ -82,19 +60,36 @@ void free_image(void* p) {
 /* The symbol on the card of a scene that is listed and not made yet (one
  * that is made shows itself in small instead). */
 const char* scene_symbol(int scene) {
-  return scene == kSceneFireplace ? LV_SYMBOL_CHARGE : LV_SYMBOL_TINT;
+  return scene == kSceneWaterfall ? LV_SYMBOL_TINT : LV_SYMBOL_CHARGE;
 }
 
+/* Small right-hand labels: icon plus a short word, not a sentence. */
 const char* mic_text(AudioSource::MicState state) {
   switch (state) {
     case AudioSource::kMicOn:
-      return LV_SYMBOL_AUDIO "  Microphone";
+      return LV_SYMBOL_AUDIO " Mic";
     case AudioSource::kMicOff:
-      return LV_SYMBOL_MUTE "  Microphone off: demo signal";
+      return LV_SYMBOL_MUTE " Mic";
     case AudioSource::kMicUnavailable:
       break;
   }
-  return LV_SYMBOL_MUTE "  Demo signal: no microphone yet";
+  return LV_SYMBOL_MUTE " Mic";
+}
+
+const char* sound_text(bool on) {
+  return on ? LV_SYMBOL_VOLUME_MID " Sound" : LV_SYMBOL_MUTE " Sound";
+}
+
+const char* action_text(const UiState& state) {
+  const SceneInfo& info = scene_info(state.selected);
+  if (info.has_sound) return sound_text(state.sound_on);
+  if (info.has_mic) return mic_text(state.mic);
+  return "";
+}
+
+/* The navigator keeps the panel up while the colour sheet is open. */
+bool panel_visible(const UiState& state) {
+  return state.screen == Navigator::kScene && state.panel;
 }
 
 }  // namespace
@@ -114,11 +109,14 @@ Ui::Ui()
       back_(NULL),
       back_mark_(NULL),
       panel_title_(NULL),
+      action_inset_(0),
       mic_(NULL),
       mic_mark_(NULL),
+      more_(NULL),
+      more_mark_(NULL),
       fps_(NULL) {
   memset(&shown_, 0, sizeof(shown_));
-  for (int i = 0; i < kSceneCount; ++i) cards_[i] = rooms_[i] = NULL;
+  for (int i = 0; i < kSceneCount; ++i) cards_[i] = titles_[i] = rooms_[i] = NULL;
   memset(preview_, 0, sizeof(preview_));
 }
 
@@ -183,6 +181,7 @@ bool Ui::build_list(int width, int height) {
                                       : text(card, scene_symbol(i), &lv_font_montserrat_48, ink);
     lv_obj_t* title = text(card, info.name, &lv_font_montserrat_28, ink);
     if (!symbol || !title) return false;
+    titles_[i] = title;
     if (info.available) rooms_[i] = symbol;
     /* Low in the card, over its light: a line of the title's height lower
      * than the middle would put them. */
@@ -203,10 +202,11 @@ bool Ui::build_list(int width, int height) {
 bool Ui::build_panel(int width, int height) {
   const Theme& theme = *theme_;
   const int margin = height / 12;
+  action_inset_ = margin;
   lv_obj_t* screen = lv_screen_active();
   /* --- A scene's panel: the back arrow and the scene's name on the left,
-   * the microphone on the right, straight on the backdrop (the bars stop
-   * under it). A line in the car's colour marks the place a push acts on. --- */
+   * a small right-hand control when the scene has mic or sound. A line in
+   * the car's colour marks the place a push acts on. --- */
   lv_obj_t* panel = box(screen, width, margin * 2);
   if (!panel) return false;
   panel_ = panel;
@@ -227,11 +227,29 @@ bool Ui::build_panel(int width, int height) {
   lv_obj_align_to(back_mark, back, LV_ALIGN_OUT_BOTTOM_MID, 0, 6);
   lv_obj_align(panel_title, LV_ALIGN_LEFT_MID, margin * 5 / 2, 0);
   lv_obj_align(mic, LV_ALIGN_RIGHT_MID, -margin, 0);
-  lv_obj_set_style_bg_color(back_mark, lv_color_hex(theme.accent), 0);
-  lv_obj_set_style_bg_opa(back_mark, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(mic_mark, lv_color_hex(theme.accent), 0);
-  lv_obj_set_style_bg_opa(mic_mark, LV_OPA_COVER, 0);
+  fill(back_mark, theme.accent);
+  fill(mic_mark, theme.accent);
+  return build_more(margin);
+}
 
+bool Ui::build_more(int margin) {
+  /* Three centred dots stay an ellipsis even in fonts without U+2026. */
+  lv_obj_t* more = box(obj(panel_), margin, 28);
+  lv_obj_t* mark = box(obj(panel_), margin, 3);
+  if (!more || !mark) return false;
+  lv_obj_align(more, LV_ALIGN_RIGHT_MID, -margin, 0);
+  for (int i = -1; i <= 1; ++i) {
+    lv_obj_t* dot = box(more, 5, 5);
+    if (!dot) return false;
+    fill(dot, theme_->text);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_align(dot, LV_ALIGN_CENTER, i * 10, 0);
+  }
+  lv_obj_update_layout(more);
+  lv_obj_align_to(mark, more, LV_ALIGN_OUT_BOTTOM_MID, 0, 6);
+  fill(mark, theme_->accent);
+  more_ = more;
+  more_mark_ = mark;
   return true;
 }
 
@@ -242,7 +260,8 @@ bool Ui::init(int width, int height, const Theme& theme) {
   lv_obj_set_style_bg_opa(screen, LV_OPA_TRANSP, 0);
   lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, 0);
   lv_obj_set_scrollable(screen, false);
-  if (!build_welcome(width, height) || !build_list(width, height) || !build_panel(width, height)) {
+  if (!build_welcome(width, height) || !build_list(width, height) || !build_panel(width, height) ||
+      !colours_.init(width, height, theme)) {
     return false;
   }
   const int margin = height / 12;
@@ -287,38 +306,68 @@ bool Ui::show(const UiState& state) {
   /* Field by field: the bytes between the fields are nobody's. */
   const bool changed =
       first || state.screen != shown_.screen || state.selected != shown_.selected ||
-      state.panel != shown_.panel || state.focus != shown_.focus || state.mic != shown_.mic ||
-      state.show_fps != shown_.show_fps || (state.show_fps && state.fps != shown_.fps);
+      state.openable != shown_.openable || state.panel != shown_.panel ||
+      state.focus != shown_.focus || state.mic != shown_.mic || state.sound_on != shown_.sound_on ||
+      state.action_available != shown_.action_available || state.show_fps != shown_.show_fps ||
+      (state.show_fps && state.fps != shown_.fps);
   if (first || state.screen != shown_.screen) {
     lv_obj_set_hidden(obj(welcome_), state.screen != Navigator::kWelcome);
     lv_obj_set_hidden(obj(list_), state.screen != Navigator::kList);
   }
+  if (first || state.openable != shown_.openable) {
+    /* A made scene that cannot open now (still loading, or withdrawn) is
+     * dimmed as one not made yet is. */
+    for (int i = 0; i < kSceneCount; ++i) {
+      const bool open = (state.openable >> i) & 1u;
+      lv_obj_set_style_text_color(obj(titles_[i]), lv_color_hex(open ? theme_->text : theme_->dim),
+                                  0);
+    }
+  }
   if (first || state.selected != shown_.selected) {
     for (int i = 0; i < kSceneCount; ++i) style_card(i, i == state.selected);
-    lv_label_set_text(obj(panel_title_), scene_info(state.selected).name);
+    lv_label_set_text_static(obj(panel_title_), scene_info(state.selected).name);
   }
-  const bool panel = state.screen == Navigator::kScene && state.panel;
-  if (first || panel != (shown_.screen == Navigator::kScene && shown_.panel)) {
-    lv_obj_set_hidden(obj(panel_), !panel);
-  }
-  if (first || state.mic != shown_.mic) {
-    lv_label_set_text(obj(mic_), mic_text(state.mic));
-    /* The line is as wide as the words over it. */
-    lv_obj_update_layout(obj(mic_));
-    lv_obj_set_width(obj(mic_mark_), lv_obj_get_width(obj(mic_)));
-    lv_obj_align_to(obj(mic_mark_), obj(mic_), LV_ALIGN_OUT_BOTTOM_MID, 0, 8);
-  }
-  if (first || state.focus != shown_.focus) {
-    lv_obj_set_hidden(obj(back_mark_), state.focus != Navigator::kFocusBack);
-    lv_obj_set_hidden(obj(mic_mark_), state.focus != Navigator::kFocusMic);
-  }
+  show_panel(state, first);
+  const bool strip_changed = colours_.show(state, shown_, first);
   if (first || state.show_fps != shown_.show_fps || (state.show_fps && state.fps != shown_.fps)) {
     lv_obj_set_hidden(obj(fps_), !state.show_fps);
     if (state.show_fps) lv_label_set_text_fmt(obj(fps_), "%u fps", state.fps);
   }
   shown_ = state;
   shown_once_ = true;
-  return changed;
+  return changed || strip_changed;
+}
+
+void Ui::show_panel(const UiState& state, bool first) {
+  if (first || panel_visible(state) != panel_visible(shown_)) {
+    lv_obj_set_hidden(obj(panel_), !panel_visible(state));
+  }
+  const bool spectrum = scene_info(state.selected).has_colours;
+  const bool scene_changed = first || state.selected != shown_.selected;
+  if (scene_changed) {
+    lv_obj_set_hidden(obj(mic_), !scene_has_action(state.selected));
+    lv_obj_set_hidden(obj(more_), !spectrum);
+    lv_obj_align(obj(mic_), LV_ALIGN_RIGHT_MID, -action_inset_ * (spectrum ? 5 : 2) / 2, 0);
+  }
+  if (scene_changed || state.mic != shown_.mic || state.sound_on != shown_.sound_on ||
+      state.action_available != shown_.action_available) {
+    lv_label_set_text_static(obj(mic_), action_text(state));
+    /* Dimmed when a push cannot reach anything: no microphone, no audio device. */
+    lv_obj_set_style_text_color(
+        obj(mic_), lv_color_hex(state.action_available ? theme_->text : theme_->dim), 0);
+    lv_obj_update_layout(obj(mic_));
+    lv_obj_set_width(obj(mic_mark_), lv_obj_get_width(obj(mic_)));
+    lv_obj_align_to(obj(mic_mark_), obj(mic_), LV_ALIGN_OUT_BOTTOM_MID, 0, 8);
+  }
+  if (scene_changed || state.focus != shown_.focus || state.colour_open != shown_.colour_open) {
+    const bool in_strip = state.colour_open;
+    lv_obj_set_hidden(obj(back_mark_), in_strip || state.focus != Navigator::kFocusBack);
+    lv_obj_set_hidden(obj(mic_mark_), in_strip || !scene_has_action(state.selected) ||
+                                          state.focus != Navigator::kFocusAction);
+    lv_obj_set_hidden(obj(more_mark_),
+                      !spectrum || (!in_strip && state.focus != Navigator::kFocusColours));
+    lv_obj_set_style_bg_opa(obj(more_mark_), in_strip ? LV_OPA_40 : LV_OPA_COVER, 0);
+  }
 }
 
 }  // namespace aura

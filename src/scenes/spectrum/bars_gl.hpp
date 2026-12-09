@@ -15,10 +15,10 @@ class BarsGl {
   /* The shader and the buffer; the window's context must be current. */
   bool init();
   /* Draws over what the caller drew behind (the backdrop). Blending is off again afterwards. */
-  void draw(const Bars& bars, bool reflections);
+  void draw(const Bars& bars, bool reflections, uint32_t colour);
   /* A row of bars anywhere in the window: a card's preview. */
-  void draw_row(const float* heights, const float* peaks, const BarLayout& layout,
-                bool reflections);
+  void draw_row(const float* heights, const float* peaks, const BarLayout& layout, bool reflections,
+                uint32_t colour);
   void shutdown();
 
  private:

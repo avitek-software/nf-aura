@@ -10,27 +10,45 @@ const uint32_t kWelcomeMs = 2600;
 const uint32_t kPanelMs = 4000;
 
 const SceneInfo kScenes[kSceneCount] = {
-    {"Spectrum", true},
-    {"Fireplace", false},
-    {"Waterfall", false},
+    {"Spectrum", true, true, false, true},
+    {"Fireplace", true, false, true, false},
+    {"Waterfall", false, false, false, false},
 };
 
 }  // namespace
+
+constexpr Navigator::ColourFocus Navigator::kColourSlider;
+constexpr Navigator::ColourFocus Navigator::kColourDefault;
+constexpr Navigator::ColourFocus Navigator::kColourAmbient;
 
 const SceneInfo& scene_info(int scene) {
   return kScenes[scene >= 0 && scene < kSceneCount ? scene : 0];
 }
 
+bool scene_has_action(int scene) {
+  const SceneInfo& info = scene_info(scene);
+  return info.has_mic || info.has_sound;
+}
+
 Navigator::Navigator()
     : screen_(kWelcome),
       selected_(0),
-      focus_(kFocusMic),
+      focus_(kFocusAction),
       welcome_ms_(kWelcomeMs),
       panel_ms_(0),
-      mic_toggle_(false),
-      refused_(false) {}
+      action_(false),
+      refused_(false),
+      loading_(),
+      withdrawn_(),
+      colours_() {}
 
 void Navigator::show_panel() {
+  panel_ms_ = kPanelMs;
+}
+
+void Navigator::enter_scene() {
+  screen_ = kScene;
+  focus_ = scene_has_action(selected_) ? kFocusAction : kFocusBack;
   panel_ms_ = kPanelMs;
 }
 
@@ -44,7 +62,7 @@ void Navigator::step(uint32_t dt_ms) {
     } else {
       welcome_ms_ -= dt_ms;
     }
-  } else if (screen_ == kScene && panel_ms_ > 0) {
+  } else if (screen_ == kScene && panel_ms_ > 0 && !colour_open()) {
     if (dt_ms >= panel_ms_) {
       panel_ms_ = 0;
     } else {
@@ -58,18 +76,14 @@ void Navigator::turn(int detents) {
   if (screen_ == kWelcome) {
     screen_ = kList;
   } else if (screen_ == kList) {
-    /* The list ends at its ends: no wrapping from the last to the first. */
-    int next = selected_ + detents;
-    if (next < 0) next = 0;
-    if (next >= kSceneCount) next = kSceneCount - 1;
-    if (next != selected_) {
-      selected_ = next;
-    }
+    selected_ = move_within(selected_, detents, kSceneCount - 1);
+  } else if (colour_open()) {
+    colours_.turn(detents);
   } else {
     /* With the panel hidden, a turn only brings it back. */
-    const Focus next = detents < 0 ? kFocusBack : kFocusMic;
-    if (panel_ms_ > 0 && next != focus_) {
-      focus_ = next;
+    if (panel_ms_ > 0 && scene_has_action(selected_)) {
+      const Focus last = scene_info(selected_).has_colours ? kFocusColours : kFocusAction;
+      focus_ = static_cast<Focus>(move_within(focus_, detents, last));
     }
     show_panel();
   }
@@ -79,35 +93,68 @@ void Navigator::push() {
   if (screen_ == kWelcome) {
     screen_ = kList;
   } else if (screen_ == kList) {
-    if (scene_info(selected_).available) {
-      screen_ = kScene;
-      focus_ = kFocusMic;
-      panel_ms_ = kPanelMs;
+    if (can_open(selected_)) {
+      enter_scene();
     } else {
       refused_ = true;
     }
+  } else if (colour_open()) {
+    colours_.push();
   } else {
     /* The first push only brings the panel back; with it shown, a push is
      * on the place chosen. */
-    if (panel_ms_ > 0 && focus_ == kFocusBack) {
-      back();
-      return;
+    if (panel_ms_ > 0) {
+      switch (focus_) {
+        case kFocusBack:
+          back();
+          return;
+        case kFocusAction:
+          action_ = true;
+          break;
+        case kFocusColours:
+          colours_.open_sheet();
+          break;
+      }
     }
-    if (panel_ms_ > 0) mic_toggle_ = true;
     show_panel();
   }
 }
 
 void Navigator::back() {
-  if (screen_ == kScene || screen_ == kWelcome) {
+  if (colour_open()) {
+    colours_.back();
+    show_panel();
+  } else if (screen_ == kScene || screen_ == kWelcome) {
     screen_ = kList;
     panel_ms_ = 0;
   }
 }
 
-bool Navigator::take_mic_toggle() {
-  const bool t = mic_toggle_;
-  mic_toggle_ = false;
+void Navigator::set_loading(int scene) {
+  if (scene >= 0 && scene < kSceneCount) loading_[scene] = true;
+}
+
+void Navigator::set_loaded(int scene) {
+  if (scene >= 0 && scene < kSceneCount) loading_[scene] = false;
+}
+
+void Navigator::withdraw(int scene) {
+  if (scene < 0 || scene >= kSceneCount) return;
+  withdrawn_[scene] = true;
+  if (screen_ == kScene && selected_ == scene) {
+    screen_ = kList;
+    panel_ms_ = 0;
+  }
+}
+
+bool Navigator::can_open(int scene) const {
+  return scene >= 0 && scene < kSceneCount && scene_info(scene).available && !loading_[scene] &&
+         !withdrawn_[scene];
+}
+
+bool Navigator::take_action() {
+  const bool t = action_;
+  action_ = false;
   return t;
 }
 

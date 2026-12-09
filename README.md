@@ -15,13 +15,27 @@ passengers, on the [NBT App SDK](https://github.com/NBTFoundry/sdk), installed
 and launched through [NBT Manager](https://github.com/NBTFoundry/manager).
 
 It opens on a welcome, then a list of scenes side by side. The first scene is
-**Spectrum**, bars that move like a spectrum analyser's; Fireplace and
-Waterfall are listed and not made yet.
+**Spectrum**, bars that move like a spectrum analyser's. **Fireplace** plays
+a photographic loop of a real hearth with optional wood crackle. Its flames
+move independently of the microphone and the sound toggle. Waterfall is
+listed but not yet available.
 
 Spectrum follows a generated, music-like signal for now: the SDK gives the
 car's microphone to native programs only, and Aura is a module. The scene's
 panel already has the microphone's place; when the SDK supports it, a push
 there will switch between the microphone and the generated signal.
+
+In Spectrum, open **…** for the colour strip below the bars. Push **Manual**,
+turn to preview the hue on the bars and their reflections, then push to keep
+it or press BACK to cancel. **Default blue** restores the original palette.
+The card uses the same colour. The choice is saved as soon as it is confirmed
+when the app has a private data directory; it does not recolour the backdrop or
+Fireplace.
+
+Automatic cabin-colour matching is not enabled. The iDrive CDS catalogue
+lists `comfort.ambientColour`, but does not document how its hue and layer
+values map to the active cabin lighting on the G30. Aura does not request
+access to car data for an unverified colour.
 
 ## Controls
 
@@ -29,13 +43,13 @@ there will switch between the microphone and the generated signal.
 | --- | --- | --- |
 | Choose a scene | turn, or tilt | arrows |
 | Open the scene | push | Return |
-| In a scene: choose the back arrow or the microphone | turn | arrows |
+| In a scene: choose back, the scene's control, or Spectrum's colour menu | turn | arrows |
 | In a scene: show the panel, then do what is chosen | push | Return |
-| Back to the list | BACK | Backspace |
+| Cancel a colour edit, close the strip, or return from the scene to the list | BACK | Backspace |
 | Quit | BACK, held | Escape |
 
 Settings (NBT Manager, OPTION on Aura): **Frame rate** 30 or 60 a second,
-**Show FPS**, **Debug log**. The colours follow the car's make.
+**Show FPS**, **Debug log**. The UI accent follows the car's make.
 
 **Supported head units:** BMW NBT Evo (iDrive 6).
 
@@ -48,10 +62,10 @@ of BMW AG.
 | --- | --- | --- |
 | `src/core/` | what the app decides: the signal, the way through the screens, quality, themes | the C and C++ libraries only |
 | `src/scenes/<scene>/` | a scene: its logic, and its drawing in files named `*_gl` | `core/`; OpenGL ES 2 and the SDK in `*_gl` files only |
-| `src/look/` | pictures computed once into pixels: the backdrop's light, a card | `core/`, the C and C++ libraries |
+| `src/look/` | pictures computed once into pixels: the backdrop's light, a card, the hue rail | `core/`, the C and C++ libraries |
 | `src/gl/` | OpenGL ES 2 shared by the screens: shaders, a textured quad, the backdrop, LVGL's display | `look/`, the SDK, LVGL |
 | `src/ui/` | the panels, in LVGL widgets | `core/`, `look/`, LVGL, the SDK |
-| `src/platform/` | the outside world behind small functions: today, how long frames take | `core/`, the SDK |
+| `src/platform/` | the outside world behind small functions: frame timing, the controller, the crackle's audio output, the saved colour | `core/`, the SDK |
 | `src/main.cpp` | the loop that puts them together | everything |
 
 `tests/unit/` mirrors `src/`: `src/core/navigator.cpp` is tested by
@@ -149,6 +163,10 @@ Original NBTFoundry logos and artwork are MPL-2.0; copyright permission for
 artwork does not grant trademark rights or imply endorsement by BMW AG.
 
 See [legal/README.md](legal/README.md) for third-party license notices.
+The [Fireplace footage](legal/fireplace.txt) is adapted from *Kaminfeuer*
+by Larvis and remains licensed under CC BY-SA 4.0. The crackle is an excerpt of
+Joseph Sardin's *Fireplace 5* from BigSoundBank.com, dedicated to the public
+domain (CC0 1.0).
 
 ### Application artwork
 
