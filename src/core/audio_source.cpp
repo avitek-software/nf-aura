@@ -23,11 +23,7 @@ DemoSource::DemoSource(uint32_t seed)
 }
 
 float DemoSource::unit() {
-  /* xorshift32: small, fast and the same everywhere. */
-  state_ ^= state_ << 13;
-  state_ ^= state_ >> 17;
-  state_ ^= state_ << 5;
-  return static_cast<float>(state_ >> 8) * (1.0f / 16777216.0f);
+  return random_unit(&state_);
 }
 
 void DemoSource::step(uint32_t dt_ms, Levels* out) {
