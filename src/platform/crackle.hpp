@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 /* Looped wood-fire sound through the SDK's AudioPcm. Opened once; mute by
- * writing silence so the device stays ready. The car's mixer may stop iDrive
- * media while the route is wanted: accepted for now. */
+ * writing silence so the device stays ready. While the crackle is heard the
+ * app holds the car's audio connection, so iDrive's media stops; sound off or
+ * leaving Fireplace releases it and the media comes back. */
 #ifndef AURA_PLATFORM_CRACKLE_HPP
 #define AURA_PLATFORM_CRACKLE_HPP
 
