@@ -166,7 +166,10 @@ See [legal/README.md](legal/README.md) for third-party license notices.
 The [Fireplace footage](legal/fireplace.txt) is adapted from *Kaminfeuer*
 by Larvis and remains licensed under CC BY-SA 4.0. The crackle is an excerpt of
 Joseph Sardin's *Fireplace 5* from BigSoundBank.com, dedicated to the public
-domain (CC0 1.0).
+domain (CC0 1.0). The [Waterfall footage](legal/waterfall.txt) is adapted from
+*Kuang Si Falls in Laos* by Jakub Hałun and remains licensed under CC BY-SA
+4.0. Its rush is an excerpt of Joseph Sardin's *Mountain Stream #7* from
+BigSoundBank.com, dedicated to the public domain (CC0 1.0).
 
 ### Application artwork
 

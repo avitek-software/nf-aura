@@ -8,6 +8,8 @@ The repository's original work is licensed as described in its root README and L
 | This application (`src/`, `tests/`, `tools/`, build files) | MPL-2.0 | [LICENSE](../LICENSE) |
 | Photographic fireplace strip (adapted from Larvis's *Kaminfeuer*) | CC BY-SA 4.0 | [Source, changes](fireplace.txt); [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt) |
 | Fireplace crackle (an excerpt of BigSoundBank's *Fireplace 5*) | CC0 1.0 | [Source, changes](fireplace.txt); [CC0-1.0](../LICENSES/CC0-1.0.txt) |
+| Photographic waterfall strip (adapted from Jakub Hałun's *Kuang Si Falls in Laos*) | CC BY-SA 4.0 | [Source, changes](waterfall.txt); [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt) |
+| Waterfall rush (an excerpt of BigSoundBank's *Mountain Stream #7*) | CC0 1.0 | [Source, changes](waterfall.txt); [CC0-1.0](../LICENSES/CC0-1.0.txt) |
 | NBT App SDK and its third-party parts | MPL-2.0; MIT, public domain | [MPL-2.0](../LICENSES/MPL-2.0.txt); NOTICE.txt |
 | picolibc (the NBT toolchain's C library, linked into a module or a guest) | BSD-style | NOTICE.txt |
 | compiler-rt, libc++, libc++abi, libunwind (linked in) | Apache-2.0 WITH LLVM-exception | no attribution owed in binaries |

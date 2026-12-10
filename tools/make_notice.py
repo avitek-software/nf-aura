@@ -64,6 +64,7 @@ def main():
         "MPL-2.0: this application and the NBT App SDK (https://github.com/NBTFoundry/sdk)\n\n"
         + (ROOT / "LICENSES/MPL-2.0.txt").read_text(),
         (ROOT / "legal/fireplace.txt").read_text(),
+        (ROOT / "legal/waterfall.txt").read_text(),
         *lvgl_parts(ROOT / "third_party/lvgl"),
         sdk_notices,
         "picolibc, the C library of the NBT toolchain's runtime, linked statically "

@@ -433,6 +433,35 @@ BigSoundBank.com".
 
 ========================================================================
 
+Waterfall: photographic animation
+
+“20171112 Kuang Si Falls in Laos”, © Jakub Hałun, 2017
+Original: https://commons.wikimedia.org/wiki/File:20171112_Kuang_Si_Falls_in_Laos.ogv
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Aura's visual adaptation (assets/waterfall_frames.nv12.gz) is distributed
+under the same CC BY-SA 4.0 license. It takes 2.4 s of the hand-held shot
+where the camera rests, holds the picture still against the movement that
+is left, crops it to a panorama, evens the light between frames, keeps
+everything but the water at rest, grades the image darker, crossfades a
+forward loop and packs the frames as 8-bit Y'CbCr 4:2:0. The recording's
+audio is not used.
+
+Waterfall: rush
+
+"Mountain Stream #7" (sound 3222), recorded by Joseph Sardin
+Original: https://bigsoundbank.com/mountain-stream-7-s3222.html
+License: Creative Commons CC0 1.0 Universal (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Aura uses an 8 s excerpt, mono at 22050 Hz, lowered in level and
+crossfaded into a seamless loop (assets/waterfall_rush.s16le). Credit is
+not required by CC0; it is given here as the author asks: "Additional
+sounds: Joseph SARDIN - BigSoundBank.com".
+
+========================================================================
+
 LVGL, the widgets and their software renderer (third_party/lvgl)
 https://github.com/lvgl/lvgl
 

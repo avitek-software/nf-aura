@@ -92,20 +92,22 @@ APP_ENV := NBT_$(shell echo $(APP) | tr a-z- A-Z_)_APP
 all: host test
 
 # --- Embedded assets: each assets/*.S pulls its data in with .incbin and is
-# assembled for each ABI. The fireplace frames are inflated once into the
-# build tree; the crackle is raw PCM in assets/. ---
+# assembled for each ABI. A film's frames are inflated once into the build
+# tree; a sound is raw PCM in assets/. ---
 ASSET_ASM := $(sort $(wildcard assets/*.S))
-ASSET_DATA := $(BUILD_DIR)/assets/fireplace_frames.nv12 assets/fireplace_crackle.s16le
-FIREPLACE_RAW := $(BUILD_DIR)/assets/fireplace_frames.nv12
+FILMS_RAW := $(patsubst assets/%.nv12.gz,$(BUILD_DIR)/assets/%.nv12,$(sort $(wildcard assets/*.nv12.gz)))
+ASSET_DATA := $(FILMS_RAW) $(sort $(wildcard assets/*.s16le))
 asset_objs = $(patsubst assets/%.S,$(OBJ_DIR)/$(1)/assets/%.o,$(ASSET_ASM))
 
 # $(1) writes to the temporary file; never publish partial frames or objects.
 asset_output = mkdir -p -- "$(@D)" && tmp=$$(mktemp -- "$@.XXXXXX") && \
 	trap 'rm -f -- "$$tmp"' EXIT && $(1) && mv -f -- "$$tmp" "$@"
-asset_assemble = $(call asset_output,$(1) -Xassembler -I -Xassembler "$(dir $(FIREPLACE_RAW))" \
+asset_assemble = $(call asset_output,$(1) -Xassembler -I -Xassembler "$(BUILD_DIR)/assets/" \
 	-Xassembler -I -Xassembler assets -c "$<" -o "$$tmp")
 
-$(FIREPLACE_RAW): assets/fireplace_frames.nv12.gz
+# Kept between builds: make would delete a pattern rule's product after use.
+.SECONDARY: $(FILMS_RAW)
+$(BUILD_DIR)/assets/%.nv12: assets/%.nv12.gz
 	@$(call asset_output,gzip -dc -- "$<" > "$$tmp")
 
 # Host and ASan share these read-only data objects; there is no code to instrument.
@@ -191,8 +193,8 @@ FORM ?= module
 # With the runner: the same objects link as a module or as a guest.
 MOD_APP := $(BUILD_DIR)/nbt-$(APP).so
 GUEST_APP := $(BUILD_DIR)/nbt-$(APP).guest
-# The app, LVGL, its fonts, the adapted photographic strip and the crackle
-# recording (dedicated to the public domain).
+# The app, LVGL, its fonts, the adapted photographic strips and the sound
+# recordings (dedicated to the public domain).
 APP_LICENSE := MPL-2.0 AND MIT AND OFL-1.1 AND CC-BY-SA-4.0 AND CC0-1.0
 MOD_COMPILE = $(NBT_MOD_CXX) $(NBT_MOD_CXXFLAGS) -O2 -std=c++11 -Wall -Wextra -Werror -Wdouble-promotion \
 	-fno-exceptions -fno-rtti $(APP_INC)
