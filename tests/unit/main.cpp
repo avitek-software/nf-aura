@@ -13,6 +13,7 @@ const char* current = "";
 void run_core_audio_source_tests();
 void run_core_colour_record_tests();
 void run_core_colour_tests();
+void run_core_film_tests();
 void run_core_navigator_tests();
 void run_core_numbers_tests();
 void run_core_pcm_loop_tests();
@@ -32,6 +33,7 @@ int main() {
   run_core_audio_source_tests();
   run_core_colour_record_tests();
   run_core_colour_tests();
+  run_core_film_tests();
   run_core_navigator_tests();
   run_core_numbers_tests();
   run_core_pcm_loop_tests();

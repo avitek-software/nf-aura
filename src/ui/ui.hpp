@@ -22,7 +22,7 @@ struct UiState {
   bool panel;             /* a scene's panel is shown */
   Navigator::Focus focus; /* the place chosen in it */
   AudioSource::MicState mic;
-  bool sound_on;         /* fireplace crackle; ignored without has_sound */
+  bool sound_on;         /* the scene's own sound; ignored without has_sound */
   bool action_available; /* the scene's microphone or sound can be reached */
   bool show_fps;
   unsigned fps;

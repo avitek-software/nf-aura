@@ -25,10 +25,11 @@
 #include "core/theme.hpp"
 #include "gl/backdrop.hpp"
 #include "gl/display_gl.hpp"
+#include "gl/film_load.hpp"
 #include "platform/colour_preference.hpp"
-#include "platform/crackle.hpp"
 #include "platform/frame_timing.hpp"
 #include "platform/scene_input.hpp"
+#include "platform/scene_sound.hpp"
 #include "scenes/fireplace/fire.hpp"
 #include "scenes/fireplace/fire_gl.hpp"
 #include "scenes/fireplace/preview.hpp"
@@ -111,22 +112,37 @@ void log_colour(const aura::SpectrumColour& colour) {
   nbt::app::log_info("spectrum colour: %s #%06x", mode, static_cast<unsigned>(colour.active_rgb()));
 }
 
+/* The sound of a scene that has one, else kNone. */
+aura::SceneSound::Id sound_of(int scene) {
+  return scene == aura::kSceneFireplace   ? aura::SceneSound::kCrackle
+         : scene == aura::kSceneWaterfall ? aura::SceneSound::kRush
+                                          : aura::SceneSound::kNone;
+}
+
 aura::UiState panel_state(const aura::Navigator& nav, const aura::AudioSource& source,
-                          const aura::Crackle& crackle, const Config& config, unsigned fps) {
+                          const aura::SceneSound& sound, const Config& config, unsigned fps) {
   const aura::SpectrumColour& colour = nav.colours();
   const aura::SceneInfo& info = aura::scene_info(nav.selected());
   const bool reachable =
-      info.has_mic ? source.mic_state() != aura::AudioSource::kMicUnavailable : crackle.available();
+      info.has_mic ? source.mic_state() != aura::AudioSource::kMicUnavailable : sound.available();
   unsigned openable = 0;
   for (int i = 0; i < aura::kSceneCount; ++i) openable |= nav.can_open(i) ? 1u << i : 0u;
-  const aura::UiState state = {nav.screen(),       nav.selected(),
-                               openable,           nav.panel_visible(),
-                               nav.panel_focus(),  source.mic_state(),
-                               crackle.wanted(),   reachable,
-                               config.show_fps,    fps,
-                               nav.colour_open(),  nav.colour_editing(),
-                               colour.available(), nav.colour_focus(),
-                               colour.mode(),      colour.hue(),
+  const aura::UiState state = {nav.screen(),
+                               nav.selected(),
+                               openable,
+                               nav.panel_visible(),
+                               nav.panel_focus(),
+                               source.mic_state(),
+                               sound.wanted(sound_of(nav.selected())),
+                               reachable,
+                               config.show_fps,
+                               fps,
+                               nav.colour_open(),
+                               nav.colour_editing(),
+                               colour.available(),
+                               nav.colour_focus(),
+                               colour.mode(),
+                               colour.hue(),
                                colour.active_rgb()};
   return state;
 }
@@ -228,32 +244,15 @@ void draw(const Stage& stage, const Picture& picture) {
 }
 
 /* A push on the scene's action: the microphone, or the scene's own sound. */
-void take_action(const aura::Navigator& nav, aura::AudioSource* source, aura::Crackle* crackle) {
+void take_action(const aura::Navigator& nav, aura::AudioSource* source, aura::SceneSound* sound) {
   const aura::SceneInfo& info = aura::scene_info(nav.selected());
   if (info.has_mic) {
     source->set_mic_wanted(!source->mic_wanted());
     nbt::app::log_info("microphone: asked %s, %s", source->mic_wanted() ? "on" : "off",
                        mic_name(source->mic_state()));
   } else if (info.has_sound) {
-    crackle->set_wanted(!crackle->wanted());
-  }
-}
-
-/* Fireplace's frames go up a few at a time after ready, while the welcome
- * shows: all 72 before ready (about 19 MiB) could hold ready past 5 s on the
- * head unit. If they fail, Fireplace is withdrawn and the rest goes on. */
-const int kFramesPerLoop = 4;
-
-void load_fireplace(aura::FireGl* fireplace, aura::Navigator* nav, bool* loading) {
-  if (!*loading) return;
-  if (!fireplace->upload(kFramesPerLoop)) {
-    *loading = false;
-    nav->withdraw(aura::kSceneFireplace);
-    nbt::app::log_info("fireplace: withdrawn, its frames could not be loaded");
-  } else if (fireplace->ready()) {
-    *loading = false;
-    nav->set_loaded(aura::kSceneFireplace);
-    nbt::app::log_info("fireplace: frames loaded");
+    const aura::SceneSound::Id own = sound_of(nav.selected());
+    sound->set_wanted(own, !sound->wanted(own));
   }
 }
 
@@ -299,13 +298,13 @@ int main(int argc, char** argv) {
   aura::BarsGl spectrum;
   aura::FireGl fireplace;
   aura::Backdrop backdrop;
-  aura::Crackle crackle;
+  aura::SceneSound sound;
   if (!display.init(width, height, user) || !ui.init(width, height, theme) ||
       (user && (!spectrum.init() || !backdrop.init(width, height)))) {
     nbt::app::log_info("the screens could not be built (%dx%d)", width, height);
     return 1;
   }
-  if (user) crackle.init(); /* false without a device: the scene still runs */
+  if (user) sound.init(); /* false without a device: the scenes still run */
   const Stage stage = {&backdrop, &spectrum, &fireplace, &display, width, height, theme.background};
   aura::Preview spectrum_preview;
   aura::FireplacePreview fire_preview;
@@ -315,13 +314,8 @@ int main(int argc, char** argv) {
   const bool has_fire_preview = preview_box_ndc(ui, aura::kSceneFireplace, width, height, &fire_x0,
                                                 &fire_y0, &fire_x1, &fire_y1);
   aura::Navigator nav;
-  bool fireplace_loading = user && fireplace.init(width, height);
-  if (fireplace_loading) {
-    nav.set_loading(aura::kSceneFireplace);
-  } else if (user) {
-    nav.withdraw(aura::kSceneFireplace);
-    nbt::app::log_info("fireplace: withdrawn, it could not be set up");
-  }
+  aura::FilmLoad fire_load = {&fireplace.film(), aura::kSceneFireplace, "fireplace", false};
+  aura::begin_load(&fire_load, user && fireplace.init(width, height), user, &nav);
   aura::ColourPreference preference;
   if (user) preference.load(lifecycle.data_dir(), &nav.colours());
   /* A different evening each start; the logic itself is fixed by its seed. */
@@ -332,7 +326,7 @@ int main(int argc, char** argv) {
   uint32_t budget_ms = aura::late_after_ms(period_ms(config));
   aura::Quality quality(budget_ms);
   aura::FrameTiming timing(budget_ms);
-  aura::UiState state = panel_state(nav, source, crackle, config, 0);
+  aura::UiState state = panel_state(nav, source, sound, config, 0);
   Picture picture = {nav.screen(),
                      nav.selected(),
                      state.colour_rgb,
@@ -377,7 +371,7 @@ int main(int argc, char** argv) {
     const aura::Navigator::Screen screen_before = nav.screen();
     const aura::SpectrumColour::Mode saved_mode = nav.colours().committed_mode();
     const int saved_hue = nav.colours().committed_hue();
-    load_fireplace(&fireplace, &nav, &fireplace_loading);
+    aura::load_more(&fire_load, &nav);
     inputs.poll(lifecycle, user ? &video : NULL, now);
     if (nav.colours().committed_mode() != saved_mode ||
         nav.colours().committed_hue() != saved_hue) {
@@ -385,7 +379,7 @@ int main(int argc, char** argv) {
       if (user) preference.save_if_changed(nav.colours());
     }
     nav.step(dt);
-    if (nav.take_action()) take_action(nav, &source, &crackle);
+    if (nav.take_action()) take_action(nav, &source, &sound);
     if (nav.take_refused()) {
       const aura::SceneInfo& info = aura::scene_info(nav.selected());
       nbt::app::log_info("%s: %s", info.name,
@@ -404,7 +398,7 @@ int main(int argc, char** argv) {
     } else if (in_scene && nav.selected() == aura::kSceneFireplace) {
       fire.step(dt);
     }
-    crackle.set_active(in_scene && nav.selected() == aura::kSceneFireplace);
+    sound.set_active(in_scene ? sound_of(nav.selected()) : aura::SceneSound::kNone);
     /* On the list, the chosen card's preview moves; left, it settles. */
     const bool spectrum_moved = on_list && has_spectrum_preview &&
                                 spectrum_preview.step(dt, nav.selected() == aura::kSceneSpectrum);
@@ -430,7 +424,7 @@ int main(int argc, char** argv) {
     }
     (void)lifecycle.consume_show_requested(); /* always on screen: nothing to bring forward */
 
-    state = panel_state(nav, source, crackle, config, state.fps);
+    state = panel_state(nav, source, sound, config, state.fps);
     /* The panels change in the frame the scene under them does: LVGL's own
      * refresh would come up to a period later, and a frame in between would
      * show the new scene under the old panels. */
@@ -484,7 +478,7 @@ int main(int argc, char** argv) {
 
   /* 5. A clean end: status 0 when asked to stop. */
   nbt::app::log_stage("closing");
-  crackle.shutdown();
+  sound.shutdown();
   preference.finish();
   fireplace.shutdown();
   spectrum.shutdown();

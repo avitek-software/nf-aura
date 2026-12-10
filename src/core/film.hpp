@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: MPL-2.0
+/* A photographic loop: a strip of exposures played forward for ever, shown
+ * over the whole window or small on a card. What a film is, where it fits
+ * and which exposures a moment shows are decided here; gl/film_gl draws it. */
+#ifndef AURA_CORE_FILM_HPP
+#define AURA_CORE_FILM_HPP
+
+#include <stdint.h>
+
+namespace aura {
+
+enum {
+  kFilmMaxFrames = 72, /* the most exposures a film may have */
+  kFilmMeshFloats = 36 /* 12 corners of x, y and the stored column */
+};
+
+struct FilmFormat {
+  int width, height; /* the picture as shown, in the film's own pixels */
+  /* A film with dark sides stores the `margin` columns at either side as
+   * `packed_margin` columns; both 0 for a film stored as it is shown. */
+  int margin, packed_margin;
+  int card_width; /* the central columns a card shows */
+  int fps, frames;
+};
+
+/* True for a film this code can play: sizes that are positive and even where
+ * its 4:2:0 colour needs them, margins inside the picture, 1 to
+ * kFilmMaxFrames exposures. Everything below expects a valid film. */
+bool film_valid(const FilmFormat& film);
+/* The columns each exposure is stored with. */
+int film_stored_width(const FilmFormat& film);
+/* The bytes of the whole strip: 8-bit Y'CbCr 4:2:0, one exposure after the other. */
+long film_bytes(const FilmFormat& film);
+uint32_t film_loop_ms(const FilmFormat& film);
+
+struct FilmBox {
+  float x, y, w, h; /* centre and half extents, in clip coordinates */
+};
+enum FilmView { kFilmScreen, kFilmCard };
+/* The largest box of the film's shape inside x0..x1, y0..y1 of a window of
+ * `width` x `height` pixels; no extent when there is no room. */
+FilmBox fit_film(const FilmFormat& film, int width, int height, float x0, float y0, float x1,
+                 float y1, FilmView view = kFilmScreen);
+
+/* The picture as a triangle strip of 8 corners (the two packed sides and the
+ * middle between them), then the card's 4. Each corner is its place in the
+ * box (x, y from 0 to 1, y down) and the stored column there (0 to 1). */
+void film_mesh(const FilmFormat& film, float* corners);
+
+struct FilmFrame {
+  int current, next;
+  float blend; /* 0: all `current`; towards 1: `next` */
+};
+
+/* The loop's clock. Time is supplied by the screen, never by the sound
+ * device: muting or leaving a scene does not change the film's pace. */
+class FilmClock {
+ public:
+  explicit FilmClock(const FilmFormat& film);
+  void step(uint32_t dt_ms);
+  /* 0 to 1, wraps with the loop. */
+  float phase() const;
+  FilmFrame frame() const;
+
+ private:
+  int fps_, frames_;
+  uint32_t phase_ms_;
+};
+
+/* A film on its card: still while the card is not chosen, playing while it is. */
+class FilmPreview {
+ public:
+  explicit FilmPreview(const FilmFormat& film);
+  /* True when the picture changed and should be drawn. */
+  bool step(uint32_t dt_ms, bool moving);
+  FilmFrame frame() const { return clock_.frame(); }
+
+ private:
+  FilmClock clock_;
+  bool moving_;
+};
+
+}  // namespace aura
+
+#endif /* AURA_CORE_FILM_HPP */
