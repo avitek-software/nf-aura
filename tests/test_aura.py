@@ -208,9 +208,7 @@ class UserLaunchTest(unittest.TestCase):
         knob.turn(1)  # any input ends the welcome, and chooses nothing yet
         app.wait(r"screen: list", timeout=3)
         knob.turn(2)
-        knob.tap(PUSH)  # Waterfall is listed, not made
-        app.wait(r"Waterfall: not made yet", timeout=3)
-        knob.turn(-2)
+        knob.turn(-2)  # to the last card and back to the first
         knob.tap(PUSH)
         app.wait(r"screen: scene Spectrum", timeout=3)
         time.sleep(0.5)  # frames of the scene are drawn
@@ -234,6 +232,32 @@ class UserLaunchTest(unittest.TestCase):
         knob.tap(BACK)
         app.wait(r"screen: list", timeout=3)
         app.wait(r"crackle: would stop, no audio output", timeout=3)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_the_knob_opens_waterfall_with_its_rush_and_goes_back(self):
+        app = self.start()
+        knob = Knob(self.controller)
+        knob.tap(PUSH)
+        app.wait(r"screen: list", timeout=3)
+        knob.turn(2)
+        knob.tap(PUSH)  # its frames go up after Fireplace's: not yet
+        app.wait(r"Waterfall: not ready", timeout=3)
+        app.wait(r"waterfall: frames loaded", timeout=8)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Waterfall", timeout=3)
+        app.wait(r"rush: would play, no audio output", timeout=3)  # on by default; no device in tests
+        time.sleep(0.5)  # frames of the scene are drawn
+        self.assertIsNone(app.proc.poll(), app.seen[-20:])
+        knob.tap(PUSH)  # sound control: the waterfall's own, not the fireplace's
+        app.wait(r"rush: sound off", timeout=3)
+        app.wait(r"rush: would stop, no audio output", timeout=3)
+        knob.tap(BACK)
+        app.wait(r"screen: list", timeout=3)
+        knob.turn(-1)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Fireplace", timeout=3)
+        app.wait(r"crackle: would play, no audio output", timeout=3)  # still on
+        self.assertNotIn("late", "".join(app.seen))
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_the_back_arrow_in_the_scene_goes_back_to_the_list(self):
@@ -372,24 +396,25 @@ class UserLaunchTest(unittest.TestCase):
         line = app.wait(r"frames in the last second: \d+ of \d+ loops, \d+ shown$", timeout=4)
         return tuple(int(n) for n in re.search(r"(\d+) of (\d+) loops, (\d+) shown$", line).groups())
 
-    def test_a_list_at_rest_draws_nothing_and_a_scene_draws_every_loop(self):
-        """What keeps the head unit cool: no frame put on screen while nothing
-        moves, and one per loop, no more, while something does. The counter on
-        screen changes nothing of it."""
+    def test_a_moving_card_and_a_scene_draw_one_frame_each_loop(self):
+        """What keeps the head unit cool: one frame per loop, no more, while
+        something moves, on the list as in a scene. (Every card is a made
+        scene's now and the chosen one always moves: the list has no rest.)
+        The counter on screen changes nothing of it."""
         for show_fps in ("off", "on"):
             app = self.start(debug_log="on", show_fps=show_fps)
             knob = Knob(self.controller)
             knob.turn(1)
             app.wait(r"screen: list", timeout=3)
-            knob.turn(2)  # Waterfall: no made-scene preview moves there
-            time.sleep(3.0)  # the settling (under two seconds) and the counter's last change
-            app.drain()  # from here on: the list at rest
+            time.sleep(3.0)  # the films' frames are up and the counter has its first value
+            app.drain()  # from here on: the list, Spectrum's card moving
             self.frames(app)  # a second that may have begun before this moment
-            for _ in range(3):  # every second after it, not one of them now and then
+            for _ in range(2):
                 moved, loops, shown = self.frames(app)
-                self.assertEqual((moved, shown), (0, 0), f"show_fps={show_fps}")
-                self.assertGreater(loops, 5)  # the loop itself goes on: the heartbeat does
-            knob.turn(-2)
+                self.assertGreater(loops, 5)
+                self.assertLessEqual(loops, 32)
+                self.assertEqual(moved, loops, f"show_fps={show_fps}")  # the card's frame each loop
+                self.assertEqual(shown, loops, f"show_fps={show_fps}")  # and none besides
             knob.tap(PUSH)
             app.wait(r"screen: scene Spectrum", timeout=3)
             self.frames(app)  # the second the scene opened in

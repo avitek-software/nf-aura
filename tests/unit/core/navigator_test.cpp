@@ -43,10 +43,10 @@ void the_list_moves_within_its_ends_and_opens_only_what_exists() {
   nav.back();
   nav.turn(5);
   CHECK(nav.selected() == aura::kSceneCount - 1);
-  nav.push(); /* Waterfall is not made yet */
-  CHECK(nav.screen() == aura::Navigator::kList);
-  CHECK(nav.take_refused());
+  nav.push(); /* Waterfall, the last one, is made too */
+  CHECK(nav.screen() == aura::Navigator::kScene && nav.selected() == aura::kSceneWaterfall);
   CHECK(!nav.take_refused());
+  nav.back();
   nav.back(); /* nothing above the list: BACK held long is the way out */
   CHECK(nav.screen() == aura::Navigator::kList);
   nav.turn(-9);
@@ -123,6 +123,25 @@ void fireplace_opens_on_the_sound_control() {
   CHECK(aura::scene_info(aura::kSceneFireplace).has_sound);
   CHECK(!aura::scene_info(aura::kSceneFireplace).has_mic);
   nav.turn(INT_MAX); /* no colour control to the right of the fireplace sound */
+  CHECK(nav.panel_focus() == aura::Navigator::kFocusAction);
+  nav.push();
+  CHECK(nav.take_action());
+  CHECK(!nav.colour_open());
+}
+
+void waterfall_opens_on_its_own_sound_control() {
+  check::current = __func__;
+  aura::Navigator nav;
+  nav.push();
+  nav.turn(2);
+  nav.push();
+  CHECK(nav.screen() == aura::Navigator::kScene);
+  CHECK(nav.selected() == aura::kSceneWaterfall);
+  CHECK(nav.panel_focus() == aura::Navigator::kFocusAction);
+  CHECK(aura::scene_info(aura::kSceneWaterfall).has_sound);
+  CHECK(!aura::scene_info(aura::kSceneWaterfall).has_mic);
+  CHECK(!aura::scene_info(aura::kSceneWaterfall).has_colours);
+  nav.turn(INT_MAX); /* no colour control to the right of the sound */
   CHECK(nav.panel_focus() == aura::Navigator::kFocusAction);
   nav.push();
   CHECK(nav.take_action());
@@ -348,6 +367,7 @@ void run_core_navigator_tests() {
   a_scenes_panel_hides_and_a_push_with_it_shown_is_on_the_action();
   in_a_scene_the_knob_chooses_between_the_back_arrow_and_the_action();
   fireplace_opens_on_the_sound_control();
+  waterfall_opens_on_its_own_sound_control();
   only_back_closes_the_sheet_and_returns_to_the_ellipsis();
   editing_previews_without_saving_until_push_and_back_rolls_it_back();
   the_ambient_row_disappears_on_loss_and_the_knob_still_reaches_the_slider();

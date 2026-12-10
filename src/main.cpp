@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 /* Aura: calm animated scenes for the head unit's screen, on the NBT App SDK.
  * A welcome, a horizontal list of scenes, then the scene. Spectrum draws
- * bars; Fireplace a fire with optional crackle. The scene draws with OpenGL
+ * bars; Fireplace a fire and Waterfall falling water, each with its optional
+ * sound. The scene draws with OpenGL
  * ES 2; the panels over it are LVGL widgets (ui/) that gl/display_gl.cpp
  * blends on top. Turn chooses, push opens; in a scene, turn chooses between
  * the back arrow, the scene's action and (in Spectrum) its colours. BACK
@@ -36,6 +37,8 @@
 #include "scenes/spectrum/bars.hpp"
 #include "scenes/spectrum/bars_gl.hpp"
 #include "scenes/spectrum/preview.hpp"
+#include "scenes/waterfall/water.hpp"
+#include "scenes/waterfall/water_gl.hpp"
 #include "ui/ui.hpp"
 
 namespace {
@@ -195,6 +198,7 @@ struct Stage {
   aura::Backdrop* backdrop;
   aura::BarsGl* spectrum;
   aura::FireGl* fireplace;
+  aura::WaterGl* waterfall;
   aura::DisplayGl* display;
   int width, height;
   uint32_t background;
@@ -211,22 +215,29 @@ struct Picture {
   const aura::BarLayout* spectrum_row;
   const aura::FireplacePreview* fire_preview;
   float fire_x0, fire_y0, fire_x1, fire_y1;
+  const aura::FilmClock* water;
+  const aura::FilmPreview* water_preview;
+  float water_x0, water_y0, water_x1, water_y1;
 };
 
 /* One frame, back to front: the ground, the scene, the panels, and on the
  * list each made scene's preview over its card. */
 void draw(const Stage& stage, const Picture& picture) {
   glViewport(0, 0, stage.width, stage.height);
-  const bool hearth =
-      picture.screen == aura::Navigator::kScene && picture.scene == aura::kSceneFireplace;
+  /* A film covers the window, or stands on black where it does not. */
+  const bool film =
+      picture.screen == aura::Navigator::kScene &&
+      (picture.scene == aura::kSceneFireplace || picture.scene == aura::kSceneWaterfall);
   const bool reflections = picture.quality == aura::Quality::kFull;
-  clear_to(hearth ? 0x030304u : stage.background);
-  if (!hearth && picture.screen != aura::Navigator::kWelcome) stage.backdrop->draw();
+  clear_to(film ? 0x030304u : stage.background);
+  if (!film && picture.screen != aura::Navigator::kWelcome) stage.backdrop->draw();
   if (picture.screen == aura::Navigator::kScene) {
     if (picture.scene == aura::kSceneSpectrum) {
       stage.spectrum->draw(*picture.bars, reflections, picture.spectrum_colour);
     } else if (picture.scene == aura::kSceneFireplace) {
       stage.fireplace->draw(*picture.fire, picture.quality);
+    } else if (picture.scene == aura::kSceneWaterfall) {
+      stage.waterfall->draw(picture.water->frame(), picture.quality);
     }
   }
   stage.display->draw(stage.width, stage.height);
@@ -239,6 +250,10 @@ void draw(const Stage& stage, const Picture& picture) {
     if (picture.fire_preview) {
       stage.fireplace->draw_preview(picture.fire_preview->fire(), picture.fire_x0, picture.fire_y0,
                                     picture.fire_x1, picture.fire_y1);
+    }
+    if (picture.water_preview) {
+      stage.waterfall->draw_preview(picture.water_preview->frame(), picture.water_x0,
+                                    picture.water_y0, picture.water_x1, picture.water_y1);
     }
   }
 }
@@ -297,6 +312,7 @@ int main(int argc, char** argv) {
   aura::Ui ui;
   aura::BarsGl spectrum;
   aura::FireGl fireplace;
+  aura::WaterGl waterfall;
   aura::Backdrop backdrop;
   aura::SceneSound sound;
   if (!display.init(width, height, user) || !ui.init(width, height, theme) ||
@@ -305,17 +321,24 @@ int main(int argc, char** argv) {
     return 1;
   }
   if (user) sound.init(); /* false without a device: the scenes still run */
-  const Stage stage = {&backdrop, &spectrum, &fireplace, &display, width, height, theme.background};
+  const Stage stage = {&backdrop, &spectrum, &fireplace, &waterfall,
+                       &display,  width,     height,     theme.background};
   aura::Preview spectrum_preview;
   aura::FireplacePreview fire_preview;
+  aura::FilmPreview water_preview(aura::kWaterfallFilm);
   aura::BarLayout spectrum_row = aura::scene_layout();
   const bool has_spectrum_preview = preview_row_of(ui, width, height, &spectrum_row);
   float fire_x0 = 0, fire_y0 = 0, fire_x1 = 0, fire_y1 = 0;
   const bool has_fire_preview = preview_box_ndc(ui, aura::kSceneFireplace, width, height, &fire_x0,
                                                 &fire_y0, &fire_x1, &fire_y1);
+  float water_x0 = 0, water_y0 = 0, water_x1 = 0, water_y1 = 0;
+  const bool has_water_preview = preview_box_ndc(ui, aura::kSceneWaterfall, width, height,
+                                                 &water_x0, &water_y0, &water_x1, &water_y1);
   aura::Navigator nav;
   aura::FilmLoad fire_load = {&fireplace.film(), aura::kSceneFireplace, "fireplace", false};
+  aura::FilmLoad water_load = {&waterfall.film(), aura::kSceneWaterfall, "waterfall", false};
   aura::begin_load(&fire_load, user && fireplace.init(width, height), user, &nav);
+  aura::begin_load(&water_load, user && waterfall.init(width, height), user, &nav);
   aura::ColourPreference preference;
   if (user) preference.load(lifecycle.data_dir(), &nav.colours());
   /* A different evening each start; the logic itself is fixed by its seed. */
@@ -323,6 +346,7 @@ int main(int argc, char** argv) {
   aura::AudioSource source(seed);
   aura::Bars bars;
   aura::Fire fire(seed ^ 0x9E3779B9u);
+  aura::FilmClock water(aura::kWaterfallFilm);
   uint32_t budget_ms = aura::late_after_ms(period_ms(config));
   aura::Quality quality(budget_ms);
   aura::FrameTiming timing(budget_ms);
@@ -339,7 +363,13 @@ int main(int argc, char** argv) {
                      fire_x0,
                      fire_y0,
                      fire_x1,
-                     fire_y1};
+                     fire_y1,
+                     &water,
+                     has_water_preview ? &water_preview : NULL,
+                     water_x0,
+                     water_y0,
+                     water_x1,
+                     water_y1};
   ui.show(state);
   lv_refr_now(NULL);
   if (display.take_frame() && user) {
@@ -371,7 +401,7 @@ int main(int argc, char** argv) {
     const aura::Navigator::Screen screen_before = nav.screen();
     const aura::SpectrumColour::Mode saved_mode = nav.colours().committed_mode();
     const int saved_hue = nav.colours().committed_hue();
-    aura::load_more(&fire_load, &nav);
+    if (!aura::load_more(&fire_load, &nav)) aura::load_more(&water_load, &nav);
     inputs.poll(lifecycle, user ? &video : NULL, now);
     if (nav.colours().committed_mode() != saved_mode ||
         nav.colours().committed_hue() != saved_hue) {
@@ -397,6 +427,8 @@ int main(int argc, char** argv) {
       bars.step(levels, dt);
     } else if (in_scene && nav.selected() == aura::kSceneFireplace) {
       fire.step(dt);
+    } else if (in_scene && nav.selected() == aura::kSceneWaterfall) {
+      water.step(dt);
     }
     sound.set_active(in_scene ? sound_of(nav.selected()) : aura::SceneSound::kNone);
     /* On the list, the chosen card's preview moves; left, it settles. */
@@ -404,7 +436,9 @@ int main(int argc, char** argv) {
                                 spectrum_preview.step(dt, nav.selected() == aura::kSceneSpectrum);
     const bool fire_moved = on_list && has_fire_preview &&
                             fire_preview.step(dt, nav.selected() == aura::kSceneFireplace);
-    const bool preview_moved = spectrum_moved || fire_moved;
+    const bool water_moved = on_list && has_water_preview &&
+                             water_preview.step(dt, nav.selected() == aura::kSceneWaterfall);
+    const bool preview_moved = spectrum_moved || fire_moved || water_moved;
 
     char status[32];
     status_line(nav, source, status, sizeof(status));
@@ -480,6 +514,7 @@ int main(int argc, char** argv) {
   nbt::app::log_stage("closing");
   sound.shutdown();
   preference.finish();
+  waterfall.shutdown();
   fireplace.shutdown();
   spectrum.shutdown();
   backdrop.shutdown();

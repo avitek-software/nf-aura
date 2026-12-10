@@ -17,8 +17,10 @@ and launched through [NBT Manager](https://github.com/NBTFoundry/manager).
 It opens on a welcome, then a list of scenes side by side. The first scene is
 **Spectrum**, bars that move like a spectrum analyser's. **Fireplace** plays
 a photographic loop of a real hearth with optional wood crackle. Its flames
-move independently of the microphone and the sound toggle. Waterfall is
-listed but not yet available.
+move independently of the microphone and the sound toggle. **Waterfall**
+fills the screen with a photographic loop of Kuang Si Falls and the optional
+rush of falling water; each of the two scenes remembers its own sound toggle
+while the app runs.
 
 Spectrum follows a generated, music-like signal for now: the SDK gives the
 car's microphone to native programs only, and Aura is a module. The scene's

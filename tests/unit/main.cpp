@@ -28,6 +28,7 @@ void run_scenes_fireplace_preview_tests();
 void run_scenes_spectrum_bars_geometry_tests();
 void run_scenes_spectrum_bars_tests();
 void run_scenes_spectrum_preview_tests();
+void run_scenes_waterfall_water_tests();
 
 int main() {
   run_core_audio_source_tests();
@@ -48,6 +49,7 @@ int main() {
   run_scenes_spectrum_bars_geometry_tests();
   run_scenes_spectrum_bars_tests();
   run_scenes_spectrum_preview_tests();
+  run_scenes_waterfall_water_tests();
   if (check::failures) {
     fprintf(stderr, "%d check(s) failed\n", check::failures);
     return 1;
