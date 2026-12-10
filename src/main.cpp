@@ -128,11 +128,15 @@ aura::UiState panel_state(const aura::Navigator& nav, const aura::AudioSource& s
   const aura::SceneInfo& info = aura::scene_info(nav.selected());
   const bool reachable =
       info.has_mic ? source.mic_state() != aura::AudioSource::kMicUnavailable : sound.available();
-  unsigned openable = 0;
-  for (int i = 0; i < aura::kSceneCount; ++i) openable |= nav.can_open(i) ? 1u << i : 0u;
+  unsigned openable = 0, withdrawn = 0;
+  for (int i = 0; i < aura::kSceneCount; ++i) {
+    openable |= nav.can_open(i) ? 1u << i : 0u;
+    withdrawn |= nav.withdrawn(i) ? 1u << i : 0u;
+  }
   const aura::UiState state = {nav.screen(),
                                nav.selected(),
                                openable,
+                               withdrawn,
                                nav.panel_visible(),
                                nav.panel_focus(),
                                source.mic_state(),

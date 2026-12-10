@@ -4,6 +4,7 @@
 #include "lvgl.h"
 
 #include "look/hue_rail.hpp"
+#include "ui/metrics.hpp"
 #include "ui/panel_widgets.hpp"
 #include "ui/ui.hpp"
 
@@ -11,7 +12,9 @@ namespace aura {
 namespace {
 
 const uint32_t kSurface = 0x101b26, kEdge = 0x2d4153, kRadioEdge = 0x708495;
-const int kThumbRoom = 8; /* half the widest thumb, so neither end is cropped */
+const int kThumbRoom = kSpace2; /* half the widest thumb, so neither end is cropped */
+const int kRadio = 12;          /* the mark of the colour in use */
+const int kHintWidth = 336;     /* the longest of the instructions below */
 
 bool visible(const UiState& state) {
   return state.screen == Navigator::kScene && state.colour_open;
@@ -37,36 +40,28 @@ void select_mark(void* mark, bool selected) {
   lv_obj_set_style_bg_opa(obj(mark), selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
 }
 
+/* What the knob does where it is: one line, in the words of the list's own. */
 const char* instruction(const UiState& state) {
-  if (state.colour_editing) return "Turn to preview\nPush: confirm   BACK: cancel";
-  if (state.colour_focus == Navigator::kColourSlider)
-    return "Turn to browse\nPush: edit   BACK: close";
-  return "Turn to browse\nPush: apply   BACK: close";
+  if (state.colour_editing) return "Push to keep     BACK to cancel";
+  if (state.colour_focus == Navigator::kColourSlider) return "Push to edit     BACK to close";
+  return "Push to apply     BACK to close";
 }
 
 }  // namespace
 
 ColourStrip::ColourStrip()
-    : rail_width_(0),
-      strip_(NULL),
-      swatch_(NULL),
-      thumb_(NULL),
-      hint_(NULL),
-      manual_(),
-      blue_(),
-      ambient_() {}
+    : rail_width_(0), strip_(NULL), thumb_(NULL), hint_(NULL), manual_(), blue_(), ambient_() {}
 
-bool ColourStrip::build_choice(Choice* choice, const char* title, int height, const Theme& theme) {
-  lv_obj_t* frame = box(obj(strip_), LV_SIZE_CONTENT, height);
+bool ColourStrip::build_choice(Choice* choice, const char* title, const Theme& theme) {
+  lv_obj_t* frame = box(obj(strip_), LV_SIZE_CONTENT, kControlHeight);
   if (!frame) return false;
-  row(frame, 7);
-  lv_obj_set_style_pad_hor(frame, 8, 0);
-  edge(frame, 5, 2, theme.accent);
+  row(frame, kSpace2);
+  lv_obj_set_style_pad_hor(frame, kSpace3, 0);
+  edge(frame, kRadius, 2, theme.accent);
   focus_frame(frame, false);
-  lv_obj_t* mark = box(frame, 10, 10);
-  const lv_font_t* font = height >= 32 ? &lv_font_montserrat_20 : &lv_font_montserrat_14;
-  if (!mark || !text(frame, title, font, theme.text)) return false;
-  edge(mark, LV_RADIUS_CIRCLE, 1, kRadioEdge);
+  lv_obj_t* mark = box(frame, kRadio, kRadio);
+  if (!mark || !text(frame, title, font_body(), theme.text)) return false;
+  edge(mark, LV_RADIUS_CIRCLE, 2, kRadioEdge);
   fill(mark, theme.text);
   select_mark(mark, false);
   choice->frame = frame;
@@ -75,10 +70,10 @@ bool ColourStrip::build_choice(Choice* choice, const char* title, int height, co
 }
 
 bool ColourStrip::build_ramp() {
-  lv_obj_t* slot = box(obj(manual_.frame), rail_width_ + 2 * kThumbRoom, 22);
+  lv_obj_t* slot = box(obj(manual_.frame), rail_width_ + 2 * kThumbRoom, kSpace6);
   if (!slot) return false;
   lv_obj_t* rail = lv_canvas_create(slot);
-  lv_obj_t* thumb = box(slot, 8, 14);
+  lv_obj_t* thumb = box(slot, kSpace2, kSpace4);
   if (!rail || !thumb) return false;
   hue_rail_pixels(rail_width_, kRailHeight, pixels_);
   lv_canvas_set_buffer(rail, pixels_, rail_width_, kRailHeight, LV_COLOR_FORMAT_XRGB8888);
@@ -91,45 +86,39 @@ bool ColourStrip::build_ramp() {
 }
 
 bool ColourStrip::init(int width, int height, const Theme& theme) {
-  /* Full-height reflections end at 87.5% of the screen. This single row
-   * begins below 88%, leaving the counter its own space at bottom right. */
-  const int strip_height = height / 10;
-  const int choice_height = strip_height - 10;
+  /* Full-height reflections end at 87.5% of the screen: this single row
+   * begins below them, and ends short of the counter at bottom right. */
+  const int strip_height = kControlHeight + kSpace2;
+  if (height - strip_height - kSpace2 < height * 7 / 8) return false;
   rail_width_ = width / 8;
   if (rail_width_ > kMaxRailWidth) rail_width_ = kMaxRailWidth;
   if (rail_width_ < 2) return false;
   lv_obj_t* strip = box(lv_screen_active(), LV_SIZE_CONTENT, strip_height);
   if (!strip) return false;
   strip_ = strip;
-  row(strip, 10);
-  lv_obj_set_style_pad_hor(strip, 14, 0);
+  row(strip, kSpace4);
+  lv_obj_set_style_pad_hor(strip, kSpace2, 0);
   fill(strip, kSurface);
-  edge(strip, 8, 1, kEdge);
-  lv_obj_align(strip, LV_ALIGN_BOTTOM_MID, 0, -height / 64);
-  lv_obj_t* swatch = box(strip, 13, 13);
-  lv_obj_t* title = text(strip, "COLOUR", &lv_font_montserrat_14, theme.dim);
-  if (!swatch || !title) return false;
-  swatch_ = swatch;
-  fill(swatch, kSurface);
-  edge(swatch, LV_RADIUS_CIRCLE, 1, kRadioEdge);
-  lv_obj_set_style_text_letter_space(title, 1, 0);
-  if (!build_choice(&manual_, "Manual", choice_height, theme) || !build_ramp() ||
-      !build_choice(&blue_, LV_SYMBOL_REFRESH "  Default blue", choice_height, theme) ||
-      !build_choice(&ambient_, "Ambient", choice_height, theme))
+  edge(strip, kRadius + kSpace1, 1, kEdge);
+  lv_obj_align(strip, LV_ALIGN_BOTTOM_MID, 0, -kSpace2);
+  /* The colour in use is the bars' own: the strip names the ways to choose it. */
+  if (!build_choice(&manual_, "Manual", theme) || !build_ramp() ||
+      !build_choice(&blue_, "Default blue", theme) || !build_choice(&ambient_, "Ambient", theme))
     return false;
-  lv_obj_t* hint = text(strip, "", &lv_font_montserrat_14, theme.dim);
+  lv_obj_t* hint = text(strip, "", font_body(), theme.dim);
   if (!hint) return false;
-  /* Keep the trailing edge still when the two lines change from browse to edit. */
-  lv_obj_set_width(hint, 228);
+  /* One width for every instruction keeps the strip still as they change. */
+  lv_obj_set_width(hint, kHintWidth);
+  lv_obj_set_style_pad_right(hint, kSpace2, 0);
   hint_ = hint;
   lv_obj_set_hidden(strip, true);
   return true;
 }
 
 void ColourStrip::place_thumb(int degrees, bool editing) {
-  const int thumb_width = editing ? 16 : 8;
+  const int thumb_width = editing ? kSpace4 : kSpace2;
   const int x = kThumbRoom + hue_rail_column(degrees, rail_width_) - thumb_width / 2;
-  lv_obj_set_size(obj(thumb_), thumb_width, editing ? 18 : 14);
+  lv_obj_set_size(obj(thumb_), thumb_width, editing ? kSpace6 : kSpace4);
   lv_obj_align(obj(thumb_), LV_ALIGN_LEFT_MID, x, 0);
   lv_obj_set_style_bg_color(obj(thumb_), lv_color_hex(spectrum_hue_rgb(degrees)), 0);
 }
@@ -142,7 +131,6 @@ bool ColourStrip::show(const UiState& state, const UiState& previous, bool first
   const bool mode = !was_open || state.colour_mode != previous.colour_mode;
   const bool editing = !was_open || state.colour_editing != previous.colour_editing;
   const bool hue = !was_open || state.colour_hue != previous.colour_hue;
-  const bool rgb = !was_open || state.colour_rgb != previous.colour_rgb;
   const bool ambient = !was_open || state.ambient_available != previous.ambient_available;
   if (ambient) lv_obj_set_hidden(obj(ambient_.frame), !state.ambient_available);
   if (focus) {
@@ -156,9 +144,8 @@ bool ColourStrip::show(const UiState& state, const UiState& previous, bool first
     select_mark(ambient_.mark, state.colour_mode == SpectrumColour::kAmbient);
   }
   if (hue || editing) place_thumb(state.colour_hue, state.colour_editing);
-  if (rgb) lv_obj_set_style_bg_color(obj(swatch_), lv_color_hex(state.colour_rgb), 0);
   if (focus || editing) lv_label_set_text_static(obj(hint_), instruction(state));
-  return focus || mode || editing || hue || rgb || ambient;
+  return focus || mode || editing || hue || ambient;
 }
 
 }  // namespace aura

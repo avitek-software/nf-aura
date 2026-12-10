@@ -19,6 +19,7 @@ struct SceneInfo {
   bool has_mic;     /* action: microphone / demo signal */
   bool has_sound;   /* action: scene sound on / off */
   bool has_colours; /* a colour sheet after the action */
+  bool is_picture;  /* a photograph over the whole window, bright in places */
 };
 
 const SceneInfo& scene_info(int scene);

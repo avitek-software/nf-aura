@@ -25,7 +25,7 @@ class ColourStrip {
     void* frame;
     void* mark;
   };
-  bool build_choice(Choice* choice, const char* title, int height, const Theme& theme);
+  bool build_choice(Choice* choice, const char* title, const Theme& theme);
   bool build_ramp();
   void place_thumb(int degrees, bool editing);
 
@@ -33,7 +33,6 @@ class ColourStrip {
   int rail_width_;
   uint32_t pixels_[kMaxRailWidth * kRailHeight];
   void* strip_;
-  void* swatch_;
   void* thumb_;
   void* hint_;
   Choice manual_, blue_, ambient_;

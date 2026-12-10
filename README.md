@@ -27,7 +27,7 @@ car's microphone to native programs only, and Aura is a module. The scene's
 panel already has the microphone's place; when the SDK supports it, a push
 there will switch between the microphone and the generated signal.
 
-In Spectrum, open **…** for the colour strip below the bars. Push **Manual**,
+In Spectrum, open **Colour** for the colour strip below the bars. Push **Manual**,
 turn to preview the hue on the bars and their reflections, then push to keep
 it or press BACK to cancel. **Default blue** restores the original palette.
 The card uses the same colour. The choice is saved as soon as it is confirmed

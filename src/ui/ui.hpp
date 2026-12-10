@@ -19,6 +19,7 @@ struct UiState {
   Navigator::Screen screen;
   int selected;
   unsigned openable;      /* bit n: scene n opens on a push (made, loaded, not withdrawn) */
+  unsigned withdrawn;     /* bit n: scene n cannot be drawn in this run */
   bool panel;             /* a scene's panel is shown */
   Navigator::Focus focus; /* the place chosen in it */
   AudioSource::MicState mic;
@@ -56,7 +57,6 @@ class Ui {
   bool build_welcome(int width, int height);
   bool build_list(int width, int height);
   bool build_panel(int width, int height);
-  bool build_more(int margin);
   void show_panel(const UiState& state, bool first);
   void style_card(int scene, bool selected);
 
@@ -68,6 +68,7 @@ class Ui {
   void* cards_[kSceneCount];
   void* titles_[kSceneCount];
   void* rooms_[kSceneCount];    /* where a made scene's card leaves room for its preview */
+  void* notes_[kSceneCount];    /* in that room: why the scene cannot be opened, if so */
   int preview_[kSceneCount][4]; /* left, top, right, bottom; all 0 without one */
   void* card_plain_;            /* lv_image_dsc_t: a card's picture, and the chosen card's */
   void* card_chosen_;
@@ -75,10 +76,10 @@ class Ui {
   void* back_;
   void* back_mark_;
   void* panel_title_;
-  int action_inset_;
-  void* mic_;
+  void* actions_; /* the bar's right-hand controls, as a row */
+  void* mic_;     /* the scene's microphone or sound */
   void* mic_mark_;
-  void* more_;
+  void* more_; /* Spectrum's colours */
   void* more_mark_;
   void* fps_;
   ColourStrip colours_;

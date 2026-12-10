@@ -141,6 +141,10 @@ void waterfall_opens_on_its_own_sound_control() {
   CHECK(aura::scene_info(aura::kSceneWaterfall).has_sound);
   CHECK(!aura::scene_info(aura::kSceneWaterfall).has_mic);
   CHECK(!aura::scene_info(aura::kSceneWaterfall).has_colours);
+  /* A photograph, as the fireplace is: the bar over it needs a dark ground. */
+  CHECK(aura::scene_info(aura::kSceneWaterfall).is_picture);
+  CHECK(aura::scene_info(aura::kSceneFireplace).is_picture);
+  CHECK(!aura::scene_info(aura::kSceneSpectrum).is_picture);
   nav.turn(INT_MAX); /* no colour control to the right of the sound */
   CHECK(nav.panel_focus() == aura::Navigator::kFocusAction);
   nav.push();

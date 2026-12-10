@@ -10,9 +10,9 @@ const uint32_t kWelcomeMs = 2600;
 const uint32_t kPanelMs = 4000;
 
 const SceneInfo kScenes[kSceneCount] = {
-    {"Spectrum", true, true, false, true},
-    {"Fireplace", true, false, true, false},
-    {"Waterfall", true, false, true, false},
+    {"Spectrum", true, true, false, true, false},
+    {"Fireplace", true, false, true, false, true},
+    {"Waterfall", true, false, true, false, true},
 };
 
 }  // namespace

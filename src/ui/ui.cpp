@@ -9,6 +9,7 @@
 
 #include "core/colour.hpp"
 #include "look/card.hpp"
+#include "ui/metrics.hpp"
 #include "ui/panel_widgets.hpp"
 
 namespace aura {
@@ -63,28 +64,45 @@ const char* scene_symbol(int scene) {
   return scene == kSceneWaterfall ? LV_SYMBOL_TINT : LV_SYMBOL_CHARGE;
 }
 
-/* Small right-hand labels: icon plus a short word, not a sentence. */
+/* A control's label says the state it is in, in words: the icon alone is
+ * too small a difference to read at a glance. */
 const char* mic_text(AudioSource::MicState state) {
   switch (state) {
     case AudioSource::kMicOn:
-      return LV_SYMBOL_AUDIO " Mic";
+      return LV_SYMBOL_AUDIO "  Mic on";
     case AudioSource::kMicOff:
-      return LV_SYMBOL_MUTE " Mic";
+      return LV_SYMBOL_MUTE "  Mic off";
     case AudioSource::kMicUnavailable:
       break;
   }
-  return LV_SYMBOL_MUTE " Mic";
+  return LV_SYMBOL_MUTE "  Mic unavailable";
 }
 
-const char* sound_text(bool on) {
-  return on ? LV_SYMBOL_VOLUME_MID " Sound" : LV_SYMBOL_MUTE " Sound";
+const char* sound_text(const UiState& state) {
+  if (!state.action_available) return LV_SYMBOL_MUTE "  Sound unavailable";
+  return state.sound_on ? LV_SYMBOL_VOLUME_MID "  Sound on" : LV_SYMBOL_MUTE "  Sound off";
 }
 
 const char* action_text(const UiState& state) {
   const SceneInfo& info = scene_info(state.selected);
-  if (info.has_sound) return sound_text(state.sound_on);
+  if (info.has_sound) return sound_text(state);
   if (info.has_mic) return mic_text(state.mic);
   return "";
+}
+
+/* What a made scene's card says in place of its preview while it cannot be
+ * opened; nothing when it can. */
+const char* card_note(const UiState& state, int scene) {
+  if ((state.openable >> scene) & 1u) return "";
+  return ((state.withdrawn >> scene) & 1u) ? "Unavailable" : "Loading";
+}
+
+/* The line under a place, as wide as the place and never a dot. */
+void place_mark(void* mark, void* item) {
+  lv_obj_update_layout(obj(item));
+  const int width = lv_obj_get_width(obj(item));
+  lv_obj_set_width(obj(mark), width > kFocusMinWidth ? width : kFocusMinWidth);
+  lv_obj_align_to(obj(mark), obj(item), LV_ALIGN_OUT_BOTTOM_MID, 0, kFocusGap);
 }
 
 /* The navigator keeps the panel up while the colour sheet is open. */
@@ -109,14 +127,14 @@ Ui::Ui()
       back_(NULL),
       back_mark_(NULL),
       panel_title_(NULL),
-      action_inset_(0),
+      actions_(NULL),
       mic_(NULL),
       mic_mark_(NULL),
       more_(NULL),
       more_mark_(NULL),
       fps_(NULL) {
   memset(&shown_, 0, sizeof(shown_));
-  for (int i = 0; i < kSceneCount; ++i) cards_[i] = titles_[i] = rooms_[i] = NULL;
+  for (int i = 0; i < kSceneCount; ++i) cards_[i] = titles_[i] = rooms_[i] = notes_[i] = NULL;
   memset(preview_, 0, sizeof(preview_));
 }
 
@@ -132,9 +150,9 @@ bool Ui::build_welcome(int width, int height) {
   lv_obj_t* welcome = box(screen, width, height);
   if (!welcome) return false;
   welcome_ = welcome;
-  lv_obj_t* name = text(welcome, "AURA", &lv_font_montserrat_48, theme.text);
-  lv_obj_t* line = box(welcome, width / 8, 4);
-  lv_obj_t* word = text(welcome, "Sit back. Enjoy the ride.", &lv_font_montserrat_20, theme.dim);
+  lv_obj_t* name = text(welcome, "AURA", font_display(), theme.text);
+  lv_obj_t* line = box(welcome, width / 8, kFocusLine);
+  lv_obj_t* word = text(welcome, "Sit back. Enjoy the ride.", font_body(), theme.dim);
   if (!name || !line || !word) return false;
   lv_obj_set_style_text_letter_space(name, 18, 0);
   lv_obj_align(name, LV_ALIGN_CENTER, 9, -height / 10);
@@ -148,27 +166,32 @@ bool Ui::build_welcome(int width, int height) {
 
 bool Ui::build_list(int width, int height) {
   const Theme& theme = *theme_;
-  const int margin = height / 12;
   lv_obj_t* screen = lv_screen_active();
-  /* --- The list: one card per scene, side by side. --- */
+  /* --- The list: a heading, one card per scene side by side, and what the
+   * controller does. All three start at the same left edge; the cards share
+   * the width between the margins. --- */
   lv_obj_t* list = box(screen, width, height);
   if (!list) return false;
   list_ = list;
-  lv_obj_t* heading = text(list, "Scenes", &lv_font_montserrat_28, theme.text);
-  lv_obj_t* hint = text(list, "Turn: choose      Push: open      BACK: back, hold to quit",
-                        &lv_font_montserrat_20, theme.dim);
-  lv_obj_t* row = box(list, width - 2 * margin, height * 6 / 10);
+  const int card_h = height / 2;
+  const int card_w = (width - 2 * kEdgeMargin - (kSceneCount - 1) * kSpace6) / kSceneCount;
+  lv_obj_t* heading = text(list, "Scenes", font_title(), theme.text);
+  lv_obj_t* hint = text(list, "Turn to choose        Push to open        Hold BACK to quit",
+                        font_body(), theme.dim);
+  lv_obj_t* row = box(list, width - 2 * kEdgeMargin, card_h);
   if (!heading || !hint || !row) return false;
-  lv_obj_align(heading, LV_ALIGN_TOP_LEFT, margin, margin);
-  lv_obj_align(hint, LV_ALIGN_BOTTOM_LEFT, margin, -margin * 3 / 4);
-  lv_obj_align(row, LV_ALIGN_CENTER, 0, height / 40);
+  /* The heading belongs to the cards: nearer to them than the hint is. */
+  lv_obj_align(heading, LV_ALIGN_TOP_LEFT, kEdgeMargin, kSpace8);
+  lv_obj_align(row, LV_ALIGN_TOP_LEFT, kEdgeMargin, kSpace8 + kSpace8 + kEdgeMargin);
+  lv_obj_align(hint, LV_ALIGN_BOTTOM_LEFT, kEdgeMargin, -kSpace8);
   lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_column(row, margin / 2, 0);
-  const int card_w = width / 4, card_h = height / 2;
+  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(row, kSpace6, 0);
   card_plain_ = card_image(card_w, card_h, theme.accent, false);
   card_chosen_ = card_image(card_w, card_h, theme.accent, true);
   if (!card_plain_ || !card_chosen_) return false;
+  /* In a card: the scene in small, then its name, the two a group. */
+  const int room_w = 208, room_h = 128;
   for (int i = 0; i < kSceneCount; ++i) {
     lv_obj_t* card = box(row, card_w, card_h);
     if (!card) return false;
@@ -177,21 +200,25 @@ bool Ui::build_list(int width, int height) {
     const uint32_t ink = info.available ? theme.text : theme.dim;
     /* A scene that is made shows itself in small where one not made yet has
      * its symbol: the room is left here and main.cpp draws into it. */
-    lv_obj_t* symbol = info.available ? box(card, width / 10, height / 5)
-                                      : text(card, scene_symbol(i), &lv_font_montserrat_48, ink);
-    lv_obj_t* title = text(card, info.name, &lv_font_montserrat_28, ink);
-    if (!symbol || !title) return false;
+    lv_obj_t* room = box(card, room_w, room_h);
+    lv_obj_t* title = text(card, info.name, font_title(), ink);
+    if (!room || !title) return false;
     titles_[i] = title;
-    if (info.available) rooms_[i] = symbol;
-    /* Low in the card, over its light: a line of the title's height lower
-     * than the middle would put them. */
-    lv_obj_align(symbol, LV_ALIGN_CENTER, 0, -height / 12 + height / 15);
-    lv_obj_align(title, LV_ALIGN_CENTER, 0, height / 14 + height / 15);
-    if (!info.available) {
-      lv_obj_t* soon = text(card, "SOON", &lv_font_montserrat_14, kSoonBlue);
-      if (!soon) return false;
-      lv_obj_set_style_text_letter_space(soon, 2, 0);
-      lv_obj_align(soon, LV_ALIGN_TOP_RIGHT, -height / 30, height / 34);
+    lv_obj_align(room, LV_ALIGN_TOP_MID, 0, kSpace6);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, kSpace6 + room_h + kSpace4);
+    if (info.available) {
+      rooms_[i] = room;
+      /* While the scene cannot be opened, why, where its preview would be. */
+      lv_obj_t* note = text(room, "", font_body(), theme.dim);
+      if (!note) return false;
+      lv_obj_center(note);
+      notes_[i] = note;
+    } else {
+      lv_obj_t* symbol = text(room, scene_symbol(i), font_display(), ink);
+      lv_obj_t* soon = text(card, "Soon", font_body(), kSoonBlue);
+      if (!symbol || !soon) return false;
+      lv_obj_center(symbol);
+      lv_obj_align(soon, LV_ALIGN_TOP_RIGHT, -kSpace4, kSpace3);
     }
     style_card(i, i == 0);
   }
@@ -200,56 +227,53 @@ bool Ui::build_list(int width, int height) {
 }
 
 bool Ui::build_panel(int width, int height) {
+  (void)height;
   const Theme& theme = *theme_;
-  const int margin = height / 12;
-  action_inset_ = margin;
   lv_obj_t* screen = lv_screen_active();
-  /* --- A scene's panel: the back arrow and the scene's name on the left,
-   * a small right-hand control when the scene has mic or sound. A line in
-   * the car's colour marks the place a push acts on. --- */
-  lv_obj_t* panel = box(screen, width, margin * 2);
+  /* --- A scene's bar: the back arrow and the scene's name on the left, the
+   * scene's controls on the right, each saying its state. A line in the
+   * car's colour marks the place a push acts on. Over a photograph the bar
+   * darkens the top of the picture (show_panel), so its text reads on bright
+   * water as on the night-blue ground. --- */
+  lv_obj_t* panel = box(screen, width, kBarHeight + kSpace6);
   if (!panel) return false;
   panel_ = panel;
   lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, 0);
-  lv_obj_t* back = text(panel, LV_SYMBOL_LEFT, &lv_font_montserrat_28, theme.text);
-  lv_obj_t* back_mark = box(panel, margin, 3);
-  lv_obj_t* panel_title = text(panel, "", &lv_font_montserrat_28, theme.text);
-  lv_obj_t* mic = text(panel, "", &lv_font_montserrat_20, theme.text);
-  lv_obj_t* mic_mark = box(panel, margin, 3);
-  if (!back || !back_mark || !panel_title || !mic || !mic_mark) return false;
+  lv_obj_set_style_bg_color(panel, lv_color_black(), 0);
+  lv_obj_set_style_bg_grad_color(panel, lv_color_black(), 0);
+  lv_obj_set_style_bg_grad_dir(panel, LV_GRAD_DIR_VER, 0);
+  lv_obj_set_style_bg_main_opa(panel, LV_OPA_70, 0);
+  lv_obj_set_style_bg_grad_opa(panel, LV_OPA_TRANSP, 0);
+  lv_obj_t* bar = box(panel, width, kBarHeight);
+  if (!bar) return false;
+  lv_obj_t* back = text(bar, LV_SYMBOL_LEFT, font_title(), theme.text);
+  lv_obj_t* back_mark = box(bar, kFocusMinWidth, kFocusLine);
+  lv_obj_t* panel_title = text(bar, "", font_title(), theme.text);
+  lv_obj_t* actions = box(bar, LV_SIZE_CONTENT, kControlHeight);
+  if (!back || !back_mark || !panel_title || !actions) return false;
+  lv_obj_set_flex_flow(actions, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(actions, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(actions, kSpace8, 0);
+  lv_obj_t* mic = text(actions, "", font_body(), theme.text);
+  lv_obj_t* more = text(actions, LV_SYMBOL_TINT "  Colour", font_body(), theme.text);
+  lv_obj_t* mic_mark = box(bar, kFocusMinWidth, kFocusLine);
+  lv_obj_t* more_mark = box(bar, kFocusMinWidth, kFocusLine);
+  if (!mic || !more || !mic_mark || !more_mark) return false;
   back_ = back;
   back_mark_ = back_mark;
   panel_title_ = panel_title;
+  actions_ = actions;
   mic_ = mic;
   mic_mark_ = mic_mark;
-  lv_obj_align(back, LV_ALIGN_LEFT_MID, margin, 0);
-  lv_obj_update_layout(back);
-  lv_obj_align_to(back_mark, back, LV_ALIGN_OUT_BOTTOM_MID, 0, 6);
-  lv_obj_align(panel_title, LV_ALIGN_LEFT_MID, margin * 5 / 2, 0);
-  lv_obj_align(mic, LV_ALIGN_RIGHT_MID, -margin, 0);
+  more_ = more;
+  more_mark_ = more_mark;
+  lv_obj_align(back, LV_ALIGN_LEFT_MID, kEdgeMargin, 0);
+  lv_obj_align(panel_title, LV_ALIGN_LEFT_MID, kEdgeMargin + kSpace8 + kSpace6, 0);
+  lv_obj_align(actions, LV_ALIGN_RIGHT_MID, -kEdgeMargin, 0);
   fill(back_mark, theme.accent);
   fill(mic_mark, theme.accent);
-  return build_more(margin);
-}
-
-bool Ui::build_more(int margin) {
-  /* Three centred dots stay an ellipsis even in fonts without U+2026. */
-  lv_obj_t* more = box(obj(panel_), margin, 28);
-  lv_obj_t* mark = box(obj(panel_), margin, 3);
-  if (!more || !mark) return false;
-  lv_obj_align(more, LV_ALIGN_RIGHT_MID, -margin, 0);
-  for (int i = -1; i <= 1; ++i) {
-    lv_obj_t* dot = box(more, 5, 5);
-    if (!dot) return false;
-    fill(dot, theme_->text);
-    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_align(dot, LV_ALIGN_CENTER, i * 10, 0);
-  }
-  lv_obj_update_layout(more);
-  lv_obj_align_to(mark, more, LV_ALIGN_OUT_BOTTOM_MID, 0, 6);
-  fill(mark, theme_->accent);
-  more_ = more;
-  more_mark_ = mark;
+  fill(more_mark, theme.accent);
+  place_mark(back_mark, back);
   return true;
 }
 
@@ -264,11 +288,10 @@ bool Ui::init(int width, int height, const Theme& theme) {
       !colours_.init(width, height, theme)) {
     return false;
   }
-  const int margin = height / 12;
-  lv_obj_t* fps = text(screen, "", &lv_font_montserrat_20, theme.dim);
+  lv_obj_t* fps = text(screen, "", font_body(), theme.dim);
   if (!fps) return false;
   fps_ = fps;
-  lv_obj_align(fps, LV_ALIGN_BOTTOM_RIGHT, -margin, -margin * 3 / 4);
+  lv_obj_align(fps, LV_ALIGN_BOTTOM_RIGHT, -kEdgeMargin, -kSpace8);
 
   /* Where the previews go, now that everything has its place. */
   lv_obj_update_layout(screen);
@@ -306,21 +329,22 @@ bool Ui::show(const UiState& state) {
   /* Field by field: the bytes between the fields are nobody's. */
   const bool changed =
       first || state.screen != shown_.screen || state.selected != shown_.selected ||
-      state.openable != shown_.openable || state.panel != shown_.panel ||
-      state.focus != shown_.focus || state.mic != shown_.mic || state.sound_on != shown_.sound_on ||
-      state.action_available != shown_.action_available || state.show_fps != shown_.show_fps ||
-      (state.show_fps && state.fps != shown_.fps);
+      state.openable != shown_.openable || state.withdrawn != shown_.withdrawn ||
+      state.panel != shown_.panel || state.focus != shown_.focus || state.mic != shown_.mic ||
+      state.sound_on != shown_.sound_on || state.action_available != shown_.action_available ||
+      state.show_fps != shown_.show_fps || (state.show_fps && state.fps != shown_.fps);
   if (first || state.screen != shown_.screen) {
     lv_obj_set_hidden(obj(welcome_), state.screen != Navigator::kWelcome);
     lv_obj_set_hidden(obj(list_), state.screen != Navigator::kList);
   }
-  if (first || state.openable != shown_.openable) {
+  if (first || state.openable != shown_.openable || state.withdrawn != shown_.withdrawn) {
     /* A made scene that cannot open now (still loading, or withdrawn) is
-     * dimmed as one not made yet is. */
+     * dimmed as one not made yet is, and says which of the two it is. */
     for (int i = 0; i < kSceneCount; ++i) {
       const bool open = (state.openable >> i) & 1u;
       lv_obj_set_style_text_color(obj(titles_[i]), lv_color_hex(open ? theme_->text : theme_->dim),
                                   0);
+      if (notes_[i]) lv_label_set_text_static(obj(notes_[i]), card_note(state, i));
     }
   }
   if (first || state.selected != shown_.selected) {
@@ -344,20 +368,24 @@ void Ui::show_panel(const UiState& state, bool first) {
   }
   const bool spectrum = scene_info(state.selected).has_colours;
   const bool scene_changed = first || state.selected != shown_.selected;
+  const bool label_changed = scene_changed || state.mic != shown_.mic ||
+                             state.sound_on != shown_.sound_on ||
+                             state.action_available != shown_.action_available;
   if (scene_changed) {
+    lv_obj_set_style_bg_opa(
+        obj(panel_), scene_info(state.selected).is_picture ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     lv_obj_set_hidden(obj(mic_), !scene_has_action(state.selected));
     lv_obj_set_hidden(obj(more_), !spectrum);
-    lv_obj_align(obj(mic_), LV_ALIGN_RIGHT_MID, -action_inset_ * (spectrum ? 5 : 2) / 2, 0);
   }
-  if (scene_changed || state.mic != shown_.mic || state.sound_on != shown_.sound_on ||
-      state.action_available != shown_.action_available) {
+  if (label_changed) {
     lv_label_set_text_static(obj(mic_), action_text(state));
     /* Dimmed when a push cannot reach anything: no microphone, no audio device. */
     lv_obj_set_style_text_color(
         obj(mic_), lv_color_hex(state.action_available ? theme_->text : theme_->dim), 0);
-    lv_obj_update_layout(obj(mic_));
-    lv_obj_set_width(obj(mic_mark_), lv_obj_get_width(obj(mic_)));
-    lv_obj_align_to(obj(mic_mark_), obj(mic_), LV_ALIGN_OUT_BOTTOM_MID, 0, 8);
+    /* The controls keep their right edge: a longer label moves the others. */
+    lv_obj_update_layout(obj(actions_));
+    place_mark(mic_mark_, mic_);
+    place_mark(more_mark_, more_);
   }
   if (scene_changed || state.focus != shown_.focus || state.colour_open != shown_.colour_open) {
     const bool in_strip = state.colour_open;
@@ -366,6 +394,7 @@ void Ui::show_panel(const UiState& state, bool first) {
                                           state.focus != Navigator::kFocusAction);
     lv_obj_set_hidden(obj(more_mark_),
                       !spectrum || (!in_strip && state.focus != Navigator::kFocusColours));
+    /* With the strip open the line stays, fainter: where BACK returns to. */
     lv_obj_set_style_bg_opa(obj(more_mark_), in_strip ? LV_OPA_40 : LV_OPA_COVER, 0);
   }
 }
