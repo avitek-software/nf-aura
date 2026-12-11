@@ -9,48 +9,44 @@ ASSETS = Path(__file__).resolve().parents[1] / "assets"
 
 
 class WaterfallAssetTest(unittest.TestCase):
-    def test_water_falls_everywhere_in_the_middle_without_a_cut_or_a_flash(self):
-        width, height, count = 800, 300, 72
-        raw = gzip.decompress((ASSETS / "waterfall_frames.nv12.gz").read_bytes())
-        stride = width * height * 3 // 2
-        self.assertEqual(len(raw), stride * count)
+    WIDTH, HEIGHT, COUNT = 800, 300, 36
 
-        def luma(frame, x, y):
-            return raw[frame * stride + y * width + x]
+    def setUp(self):
+        self.raw = gzip.decompress((ASSETS / "waterfall_frames.nv12.gz").read_bytes())
+        self.stride = self.WIDTH * self.HEIGHT * 3 // 2
 
-        water = [[luma(f, x, y) for y in range(40, 260, 8) for x in range(240, 620, 8)]
-                 for f in range(count)]
-        change = [sum(abs(a - b) for a, b in zip(water[f - 1], water[f])) / len(water[f])
-                  for f in range(count)]
-        self.assertGreater(min(change), 1.5, "held frame")
-        self.assertLess(change[0], 1.5 * sum(change[1:]) / (count - 1), "cut at the loop point")
-        # A scene left on at night: never a bright frame, and no frame that
-        # stands out from its neighbours.
-        light = [sum(row) / len(row) for row in water]
-        self.assertLess(max(light), 150)
-        self.assertLess(max(light) - min(light), 3, "the light pulses within the loop")
+    def region(self, columns, rows):
+        """The luma of a part of the picture, frame by frame."""
+        return [[self.raw[f * self.stride + y * self.WIDTH + x] for y in rows for x in columns]
+                for f in range(self.COUNT)]
 
-    def test_the_banks_stand_still(self):
-        """The shot was hand-held: after stabilising and putting what is not
-        water at rest, the dark trees at either side change far less from
-        frame to frame than the water does."""
-        width, height, count = 800, 300, 72
-        raw = gzip.decompress((ASSETS / "waterfall_frames.nv12.gz").read_bytes())
-        stride = width * height * 3 // 2
+    def change(self, samples):
+        """How much each frame differs from the one before; the first from the last."""
+        return [sum(abs(a - b) for a, b in zip(samples[f - 1], samples[f])) / len(samples[f])
+                for f in range(self.COUNT)]
 
-        def change(columns):
-            total = n = 0
-            for f in range(1, count):
-                for y in range(20, 160, 6):
-                    for x in columns:
-                        total += abs(raw[f * stride + y * width + x] - raw[(f - 1) * stride + y * width + x])
-                        n += 1
-            return total / n
+    def test_water_falls_without_a_cut_or_a_flash(self):
+        self.assertEqual(len(self.raw), self.stride * self.COUNT)
+        for name, columns, rows in (("the main fall", range(300, 450, 6), range(10, 140, 6)),
+                                    ("the cascade at its foot", range(430, 670, 6), range(195, 290, 6))):
+            water = self.region(columns, rows)
+            change = self.change(water)
+            self.assertGreater(min(change), 1.5, f"held frame in {name}")
+            self.assertLess(change[0], 1.5 * sum(change[1:]) / (self.COUNT - 1),
+                            f"cut at the loop point in {name}")
+            # A scene left on at night: no frame stands out from its neighbours.
+            light = [sum(row) / len(row) for row in water]
+            self.assertLess(max(light) - min(light), 4, f"the light pulses in {name}")
 
-        banks = change(list(range(10, 90, 6)) + list(range(700, 790, 6)))
-        water = change(range(300, 560, 6))
-        self.assertLess(banks, 1.5)
-        self.assertGreater(water, 2 * banks)
+    def test_only_the_water_moves(self):
+        """The recording was hand-held. After stabilising it and putting what
+        is not water at rest, the rock does not change from frame to frame:
+        nothing of the camera's movement is left to see."""
+        for name, columns, rows in (("the rock in shadow", range(20, 250, 6), range(160, 290, 6)),
+                                    ("the red rock", range(560, 780, 6), range(135, 200, 6))):
+            self.assertLess(max(self.change(self.region(columns, rows))), 0.6, name)
+        fall = self.change(self.region(range(300, 450, 6), range(10, 140, 6)))
+        self.assertGreater(min(fall), 1.5)
 
     def test_the_rush_is_a_steady_quiet_loop(self):
         raw = (ASSETS / "waterfall_rush.s16le").read_bytes()

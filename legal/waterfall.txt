@@ -1,14 +1,11 @@
 Waterfall: photographic animation
 
-“20171112 Kuang Si Falls in Laos”, © Jakub Hałun, 2017
-Original: https://commons.wikimedia.org/wiki/File:20171112_Kuang_Si_Falls_in_Laos.ogv
-License: Creative Commons Attribution-ShareAlike 4.0 International
-https://creativecommons.org/licenses/by-sa/4.0/
+Recorded by the author of this application, 31 October 2026, and
+distributed with it under the application's own licence (MPL-2.0).
 
-Aura's visual adaptation (assets/waterfall_frames.nv12.gz) is distributed
-under the same CC BY-SA 4.0 license. It takes 2.4 s of the hand-held shot
-where the camera rests, holds the picture still against the movement that
-is left, crops it to a panorama, evens the light between frames, keeps
+Aura's adaptation (assets/waterfall_frames.nv12.gz) takes the 1.4 s of
+the hand-held recording, holds the picture still against the camera's
+movement, crops it to a panorama, evens the light between frames, keeps
 everything but the water at rest, grades the image darker, crossfades a
 forward loop and packs the frames as 8-bit Y'CbCr 4:2:0. The recording's
 audio is not used.

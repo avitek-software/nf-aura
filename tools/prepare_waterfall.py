@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""Prepare Aura's waterfall from Jakub Hałun's Kuang Si Falls video and Joseph
-Sardin's "Mountain Stream #7" recording (see legal/waterfall.txt).
+"""Prepare Aura's waterfall from the author's own recording and Joseph Sardin's
+"Mountain Stream #7" recording (see legal/waterfall.txt).
 
 Art preparation only; requires ffmpeg, NumPy and Pillow, never needed to build
 or run Aura.
-Usage: python tools/prepare_waterfall.py [--video original.ogv] [--sound mountain_stream_7.wav]
+Usage: python tools/prepare_waterfall.py [--video IMG_7702.MOV] [--sound mountain_stream_7.wav]
        [--ffmpeg /path/to/ffmpeg]
 """
 import argparse
@@ -19,22 +19,24 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
-VIDEO_SHA = "15597b533500988a36799ce6a66b5697ccfaeb8e552a6c33c034061d79cdb5a3"
-SRC_W, SRC_H, SOURCE_FPS = 1920, 1080, 30
-W, H, N = 800, 300, 72
-# The shot is hand-held and tilts up and down, but from about 5.6 s to 7.9 s
-# the camera rests. The loop is cut there; its 6.8 s frame is the reference
-# and the 8:3 window below is cut from it. The window follows the little
-# movement left at either end, so the picture stands still.
-T0, DURATION, REFERENCE = 5.37, 2.75, 6.8
-CROP_W, CROP_H, CROP_X, CROP_Y = 1856, 696, 32, 364
-OVERLAP = 10
-# The banks and trees outside this middle part of the width stand still.
-STILL_LEFT, STILL_RIGHT, BLOCK = .22, .80, 128
+VIDEO_SHA = "11b9dacab994b3f0ea6553d6673acdcfd8fcc8b47776df721ffa65bc9f80de81"
+SRC_W, SRC_H, SOURCE_FPS = 2160, 1428, 30
+W, H, N = 800, 300, 36
+# The whole clip is used: 43 frames, hand-held, the camera moving a few pixels.
+# Its middle frame is the reference and the 8:3 window below is cut from it:
+# all the foot of the fall, and of the sky side only what the rainbow needs.
+# The window follows the camera's movement, so the picture stands still.
+T0, DURATION, REFERENCE = 0.0, 1.5, 0.7
+CROP_W, CROP_H, CROP_X, CROP_Y = 2112, 792, 24, 552
+OVERLAP = 7
+# Where the window shows rock and no water, as shares of its width and height
+# (x0, y0, x1, y1): the camera's movement is measured there.
+ROCK = [(0, .32, .26, 1), (0, 0, .2, .32), (.6, 0, .74, .42), (.72, .44, 1, .72), (.3, .62, .42, .8)]
+BLOCK = 128
 LEVEL_ROWS, LEVEL_COLS = 6, 16
 # Luma change through the loop (standard deviation, 0 to 255) below which a
 # place is at rest and above which it is water, after a blur of this radius.
-REST_LOW, REST_HIGH, REST_BLUR = 3.0, 6.0, 2.5
+REST_LOW, REST_HIGH, REST_BLUR = 3.2, 4.8, 3.0
 
 SOUND_RATE, SOUND_SECONDS, SOUND_FADE = 22050, 8, 1.0
 SOUND_RMS = 0.028  # about -31 dBFS: steady water sits under speech and music
@@ -71,45 +73,40 @@ def tilt(luma, reference):
 def sway(luma, offsets, reference):
     """What the whole-pixel offsets leave: a hand-held camera also turns and
     leans a little. For each frame, six numbers (x: a + b*x + c*y, then y) say
-    where a point of the reference window is, measured on the banks and trees
-    at either side, which do not move, from one frame to the next and summed
-    outwards from the reference."""
+    where a point of the reference window is. They are measured against the
+    reference frame itself, on blocks of rock only (ROCK), by a fit that
+    drops the blocks that do not agree with the rest."""
     window = np.outer(np.hanning(BLOCK), np.hanning(BLOCK)).astype(np.float32)
 
     def cut(i):
         x, y = CROP_X + offsets[i][0], CROP_Y + offsets[i][1]
         return luma[i][y:y + CROP_H, x:x + CROP_W]
 
-    def step(i, j):
-        a, b = cut(j), cut(i)
+    still = cut(reference)
+
+    def fit(i):
+        frame = cut(i)
         found = []
-        for by in range(0, CROP_H - BLOCK + 1, BLOCK // 2):
-            for bx in range(0, CROP_W - BLOCK + 1, BLOCK // 2):
-                centre = (bx + BLOCK / 2) / CROP_W
-                if STILL_LEFT < centre < STILL_RIGHT:
-                    continue
-                dx, dy, sure = correlate(a[by:by + BLOCK, bx:bx + BLOCK],
-                                         b[by:by + BLOCK, bx:bx + BLOCK], window)
-                if abs(dx) < 24 and abs(dy) < 24:
-                    found.append((bx + BLOCK / 2, by + BLOCK / 2, dx, dy, sure))
-        # The surest half: a blurred frame matches everything less well.
-        found = np.array(sorted(found, key=lambda block: -block[4])[:len(found) // 2])
+        for x0, y0, x1, y1 in ROCK:
+            for by in range(int(y0 * CROP_H), int(y1 * CROP_H) - BLOCK + 1, BLOCK // 2):
+                for bx in range(int(x0 * CROP_W), int(x1 * CROP_W) - BLOCK + 1, BLOCK // 2):
+                    dx, dy, sure = correlate(frame[by:by + BLOCK, bx:bx + BLOCK],
+                                             still[by:by + BLOCK, bx:bx + BLOCK], window)
+                    if abs(dx) < 12 and abs(dy) < 12:
+                        found.append((bx + BLOCK / 2, by + BLOCK / 2, dx, dy, sure))
+        # The surest two thirds: a blurred block matches less well.
+        found = np.array(sorted(found, key=lambda block: -block[4])[:len(found) * 2 // 3])
         if len(found) < 12:
-            raise SystemExit(f"too little stands still between frames {i} and {j}")
+            raise SystemExit(f"too little rock found in frame {i}")
         design = np.c_[np.ones(len(found)), found[:, 0], found[:, 1]]
         keep = np.ones(len(found), bool)
-        for _ in range(3):
-            fit = [np.linalg.lstsq(design[keep], found[keep, k], rcond=None)[0] for k in (2, 3)]
-            miss = np.hypot(found[:, 2] - design @ fit[0], found[:, 3] - design @ fit[1])
-            keep = miss < max(.15, 2.5 * np.median(miss))
-        return np.concatenate(fit)
+        for _ in range(4):
+            fitted = [np.linalg.lstsq(design[keep], found[keep, k], rcond=None)[0] for k in (2, 3)]
+            miss = np.hypot(found[:, 2] - design @ fitted[0], found[:, 3] - design @ fitted[1])
+            keep = miss < max(.12, 2.5 * np.median(miss))
+        return np.concatenate(fitted)
 
-    moves = np.zeros((len(luma), 6))
-    for i in range(reference, len(luma) - 1):
-        moves[i + 1] = moves[i] + step(i, i + 1)
-    for i in range(reference, 0, -1):
-        moves[i - 1] = moves[i] + step(i, i - 1)
-    return moves
+    return np.array([np.zeros(6) if i == reference else fit(i) for i in range(len(luma))])
 
 
 def level(still):
@@ -150,7 +147,7 @@ def grade(image):
     edge = np.hypot((x - W / 2) / (W / 2), (y - H / 2) / (H / 2) * .55)
     shade = (1 - .36 * smooth(.45, 1.15, edge))[:, :, None]
     lifted = np.maximum(0, (image - 14) / 241)
-    return 236 * lifted ** 1.28 * shade
+    return 230 * lifted ** 1.36 * shade
 
 
 def nv12(image):
@@ -168,6 +165,8 @@ def prepare_frames(ffmpeg, original):
                                    "-i", str(original), "-an", "-pix_fmt", "rgb24",
                                    "-f", "rawvideo", "-"])
     frames = np.frombuffer(raw, np.uint8).reshape(-1, SRC_H, SRC_W, 3)
+    if len(frames) < N + OVERLAP:
+        raise SystemExit(f"{len(frames)} frames: the loop needs {N + OVERLAP}")
     luma = np.array([frame @ np.float32([.299, .587, .114]) for frame in frames])
     reference = int(round((REFERENCE - T0) * SOURCE_FPS))
     offsets = tilt(luma, reference)

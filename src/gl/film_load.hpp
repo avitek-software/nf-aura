@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /* A film scene from its set-up to its last frame uploaded. The frames go up
- * a few at a time after ready, while the welcome shows: all 72 before ready
- * (19 to 25 MiB) could hold ready past 5 s on the head unit. Until they are
+ * a few at a time after ready, while the welcome shows: all of them before
+ * ready (12 to 19 MiB) could hold ready past 5 s on the head unit. Until they are
  * up the scene cannot be opened; if they fail it is withdrawn and the rest
  * of the app goes on. */
 #ifndef AURA_GL_FILM_LOAD_HPP

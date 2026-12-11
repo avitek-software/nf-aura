@@ -29,26 +29,26 @@ the fire onto the card colour instead of drawing a black plate.
 
 Waterfall picture loop
 ======================
-From “20171112 Kuang Si Falls in Laos”, by Jakub Hałun (CC BY-SA 4.0); see
-legal/waterfall.txt. A single shot, hand-held: the camera tilts up and down,
-and rests from about 5.6 s to 7.9 s, where the loop is cut. To regenerate,
-download the original linked on the source page, and run:
-  python3 tools/prepare_waterfall.py --video 20171112_Kuang_Si_Falls_in_Laos.ogv
+From the author's own recording of a waterfall (IMG_7702.MOV, 2160x1428, 43
+frames at 30 a second, hand-held); see legal/waterfall.txt. The recording is
+not in the repository. To regenerate from it:
+  python3 tools/prepare_waterfall.py --video IMG_7702.MOV
 Only regeneration needs NumPy, Pillow and ffmpeg. Ordinary builds embed the
-checked-in strip. A 1856x696 window of the 1920x1080 frame follows the little
-movement left (whole pixels by phase correlation, then the turn and lean,
-measured on the banks and trees at either side); it is reduced to 800x300 and
-shown over the whole 1280x480 window, with no dark side. Each frame's light
-and contrast are brought, region by region, to the loop's median. Then only
-water moves: a place that hardly changes through the loop shows the loop's
-median in every frame, so rock, banks and trunks cannot float.
-The 72 frames occupy 24.72 MiB of texels, uploaded four per loop after the
+checked-in strip. A 2112x792 window of the frame, with all the foot of the
+fall and only as much above as the rainbow needs, follows the camera's
+movement: whole pixels by phase correlation, then the turn and lean that are
+left, measured against the middle frame on blocks of rock only. What is left
+on the rock is under a tenth of a pixel of the 800x300 picture. Each frame's
+light and contrast are brought, region by region, to the loop's median. Then
+only water moves: a place that hardly changes through the loop shows the
+loop's median in every frame.
+The 36 frames occupy 12.36 MiB of texels, uploaded four per loop after the
 fireplace's; Waterfall opens once they are all up. Playback is 30 exposures/s,
-the default draw rate, so a draw is one exposure and the loop lasts 2.4 s; ten
-frames dissolve at the seam. One opaque draw call, four samples per fragment
-at full quality, two for the card and lower quality; no video decoder, FBO or
-uploads during playback.
-The card shows the central 480 columns, feathered onto the card.
+the default draw rate, so a draw is one exposure and the loop lasts 1.2 s;
+seven frames dissolve at the seam. One opaque draw call, four samples per
+fragment at full quality, two for the card and lower quality; no video
+decoder, FBO or uploads during playback.
+A card shows the middle of the picture.
 
 Waterfall rush loop
 ===================
