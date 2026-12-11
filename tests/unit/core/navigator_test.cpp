@@ -29,31 +29,28 @@ void the_welcome_ends_by_itself_or_on_any_input() {
   CHECK(backed.screen() == aura::Navigator::kList);
 }
 
-void the_list_moves_within_its_ends_and_opens_only_what_exists() {
+void the_list_is_a_ring_and_every_scene_opens() {
   check::current = __func__;
   aura::Navigator nav;
   nav.push();
-  nav.turn(-1);
-  CHECK(nav.selected() == 0);
-  nav.turn(1);
-  CHECK(nav.selected() == 1);
-  nav.push(); /* Fireplace is made */
-  CHECK(nav.screen() == aura::Navigator::kScene && nav.selected() == aura::kSceneFireplace);
-  CHECK(!nav.take_refused());
-  nav.back();
-  nav.turn(5);
-  CHECK(nav.selected() == aura::kSceneCount - 1);
-  nav.push(); /* Waterfall, the last one, is made too */
+  CHECK(nav.selected() == aura::kSceneSpectrum);
+  nav.turn(-1); /* before the first scene comes the last */
+  CHECK(nav.selected() == aura::kSceneWaterfall);
+  nav.push();
   CHECK(nav.screen() == aura::Navigator::kScene && nav.selected() == aura::kSceneWaterfall);
   CHECK(!nav.take_refused());
   nav.back();
-  nav.back(); /* nothing above the list: BACK held long is the way out */
-  CHECK(nav.screen() == aura::Navigator::kList);
-  nav.turn(-9);
-  nav.push();
-  CHECK(nav.screen() == aura::Navigator::kScene && nav.selected() == aura::kSceneSpectrum);
-  CHECK(!nav.take_refused());
+  nav.turn(1); /* and after the last, the first */
+  CHECK(nav.selected() == aura::kSceneSpectrum);
+  nav.turn(1);
+  nav.push(); /* Fireplace is made */
+  CHECK(nav.screen() == aura::Navigator::kScene && nav.selected() == aura::kSceneFireplace);
   nav.back();
+  nav.turn(5); /* five on from the second of three: round once, to the first */
+  CHECK(nav.selected() == aura::kSceneSpectrum);
+  nav.turn(-9); /* three times round the other way: the same scene */
+  CHECK(nav.selected() == aura::kSceneSpectrum);
+  nav.back(); /* nothing above the list: BACK held long is the way out */
   CHECK(nav.screen() == aura::Navigator::kList && nav.selected() == aura::kSceneSpectrum);
 }
 
@@ -367,7 +364,7 @@ void a_scene_withdrawn_while_shown_gives_way_to_the_list() {
 void run_core_navigator_tests() {
   a_pause_does_not_use_the_welcome_or_the_panel_up();
   the_welcome_ends_by_itself_or_on_any_input();
-  the_list_moves_within_its_ends_and_opens_only_what_exists();
+  the_list_is_a_ring_and_every_scene_opens();
   a_scenes_panel_hides_and_a_push_with_it_shown_is_on_the_action();
   in_a_scene_the_knob_chooses_between_the_back_arrow_and_the_action();
   fireplace_opens_on_the_sound_control();

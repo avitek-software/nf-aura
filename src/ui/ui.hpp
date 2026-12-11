@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
-/* Aura's panels, in LVGL widgets over the scene: the welcome, the horizontal
- * list of scenes, a scene's controls and Spectrum's colour strip. They show
- * a UiState and take no input of their own: navigator.hpp decides, this draws. */
+/* Aura's panels, in LVGL widgets over the scene: the welcome, the words of
+ * the gallery of scenes, a scene's controls and Spectrum's colour strip. They
+ * show a UiState and take no input of their own: navigator.hpp decides, this
+ * draws. */
 #ifndef AURA_UI_UI_HPP
 #define AURA_UI_UI_HPP
 
 #include <stdint.h>
 
 #include "core/audio_source.hpp"
+#include "core/gallery.hpp"
 #include "core/navigator.hpp"
 #include "core/spectrum_colour.hpp"
 #include "core/theme.hpp"
@@ -46,9 +48,9 @@ class Ui {
   /* Redraws only what differs from the state last shown; true when anything
    * did. */
   bool show(const UiState& state);
-  /* Where a scene's card leaves room for its preview, in the window's pixels
-   * from its top left; false for a scene that has none. */
-  bool preview_box(int scene, int* left, int* top, int* right, int* bottom) const;
+  /* Puts each card's name and note where the gallery has the card now (its
+   * `count` places), after show(): it reads the state last shown. */
+  void place_cards(const CardSlot* slots, int count);
 
  private:
   Ui(const Ui&);
@@ -58,20 +60,16 @@ class Ui {
   bool build_list(int width, int height);
   bool build_panel(int width, int height);
   void show_panel(const UiState& state, bool first);
-  void style_card(int scene, bool selected);
 
   const Theme* theme_;
   bool shown_once_;
   UiState shown_;
   void* welcome_; /* lv_obj_t, as all below */
   void* list_;
-  void* cards_[kSceneCount];
-  void* titles_[kSceneCount];
-  void* rooms_[kSceneCount];    /* where a made scene's card leaves room for its preview */
-  void* notes_[kSceneCount];    /* in that room: why the scene cannot be opened, if so */
-  int preview_[kSceneCount][4]; /* left, top, right, bottom; all 0 without one */
-  void* card_plain_;            /* lv_image_dsc_t: a card's picture, and the chosen card's */
-  void* card_chosen_;
+  void* titles_[kSceneCount];   /* a card's name, in its lower left corner */
+  void* notes_[kSceneCount];    /* in its middle: why the scene cannot be opened, if so */
+  int name_style_[kSceneCount]; /* the look last given to that name */
+  void* ticks_;                 /* a tick per scene under the chosen card */
   void* panel_;
   void* back_;
   void* back_mark_;

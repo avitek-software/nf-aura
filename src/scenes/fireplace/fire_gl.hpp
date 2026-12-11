@@ -17,8 +17,10 @@ class FireGl {
   bool init(int width, int height);
   FilmGl& film() { return film_; }
   void draw(const Fire& fire, Quality::Level quality);
-  /* The same shot fitted inside the card's box (window coordinates, y up). */
-  void draw_preview(const Fire& fire, float x0, float y0, float x1, float y1);
+  /* The shot filling a card's box (window coordinates, y up), its corners
+   * rounded by `radius` pixels, blended by `opacity`. */
+  void draw_preview(const Fire& fire, float x0, float y0, float x1, float y1, float radius,
+                    float opacity);
   void shutdown() { film_.shutdown(); }
 
  private:

@@ -31,16 +31,34 @@ uint32_t film_loop_ms(const FilmFormat& film) {
 }
 
 FilmBox fit_film(const FilmFormat& film, int width, int height, float x0, float y0, float x1,
-                 float y1, FilmView view) {
+                 float y1) {
   FilmBox b = {(x0 + x1) * .5f, (y0 + y1) * .5f, 0, 0};
   if (width <= 0 || height <= 0 || x0 >= x1 || y0 >= y1) return b;
-  const float photo_w = static_cast<float>(view == kFilmCard ? film.card_width : film.width);
+  const float photo_w = static_cast<float>(film.width);
   const float photo_h = static_cast<float>(film.height);
   const float w = static_cast<float>(width), h = static_cast<float>(height);
   const float scale = fminf((x1 - x0) * w / photo_w, (y1 - y0) * h / photo_h);
   b.w = .5f * scale * photo_w / w;
   b.h = .5f * scale * photo_h / h;
   return b;
+}
+
+void film_crop(const FilmFormat& film, float aspect, float* crop) {
+  const float card_w = static_cast<float>(film.card_width);
+  const float full_h = static_cast<float>(film.height);
+  /* Anything that is not a shape counts as the card's own. */
+  if (!(aspect > 0.0f)) aspect = card_w / full_h;
+  const float w = fminf(full_h * aspect, card_w);
+  const float h = w / aspect;
+  const float stored = static_cast<float>(film_stored_width(film));
+  /* The card's columns lie in the middle, stored one for one. */
+  const float left = (static_cast<float>(film.width) - w) * .5f -
+                     static_cast<float>(film.margin - film.packed_margin);
+  const float top = (full_h - h) * .5f;
+  crop[0] = left / stored;
+  crop[1] = top / full_h;
+  crop[2] = (left + w) / stored;
+  crop[3] = (top + h) / full_h;
 }
 
 void film_mesh(const FilmFormat& film, float* corners) {

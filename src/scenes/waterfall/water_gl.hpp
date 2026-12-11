@@ -16,8 +16,10 @@ class WaterGl {
   bool init(int width, int height);
   FilmGl& film() { return film_; }
   void draw(const FilmFrame& frame, Quality::Level quality);
-  /* The middle of the shot inside the card's box (window coordinates, y up). */
-  void draw_preview(const FilmFrame& frame, float x0, float y0, float x1, float y1);
+  /* The shot filling a card's box (window coordinates, y up), its corners
+   * rounded by `radius` pixels, blended by `opacity`. */
+  void draw_preview(const FilmFrame& frame, float x0, float y0, float x1, float y1, float radius,
+                    float opacity);
   void shutdown() { film_.shutdown(); }
 
  private:

@@ -76,7 +76,10 @@ void Navigator::turn(int detents) {
   if (screen_ == kWelcome) {
     screen_ = kList;
   } else if (screen_ == kList) {
-    selected_ = move_within(selected_, detents, kSceneCount - 1);
+    /* The gallery is a ring when it has three scenes or more (gallery.hpp):
+     * either way round leads to every scene. */
+    selected_ = kSceneCount >= 3 ? move_round(selected_, detents, kSceneCount)
+                                 : move_within(selected_, detents, kSceneCount - 1);
   } else if (colour_open()) {
     colours_.turn(detents);
   } else {

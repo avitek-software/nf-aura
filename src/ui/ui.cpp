@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "ui/ui.hpp"
 
-#include <stdlib.h>
 #include <string.h>
 
 #include "lvgl.h"
 #include "nbt/app/log.hpp"
 
-#include "core/colour.hpp"
-#include "look/card.hpp"
 #include "ui/metrics.hpp"
 #include "ui/panel_widgets.hpp"
 
@@ -19,49 +16,6 @@ void log_print(lv_log_level_t level, const char* text) {
   (void)level;
   const size_t length = strcspn(text, "\n");
   nbt::app::log_info("lvgl: %.*s", static_cast<int>(length), text);
-}
-
-/* The word on a card whose scene is not made yet: the light blue of BMW M. */
-const uint32_t kSoonBlue = 0x81c4ff;
-
-/* A card's picture (card.hpp) as an LVGL image; NULL without memory. LVGL's
- * ARGB8888 is B, G, R, A in memory. */
-lv_image_dsc_t* card_image(int width, int height, uint32_t chosen, bool is_chosen) {
-  const size_t size = static_cast<size_t>(width) * static_cast<size_t>(height) * 4;
-  lv_image_dsc_t* image = static_cast<lv_image_dsc_t*>(calloc(1, sizeof(lv_image_dsc_t)));
-  uint8_t* pixels = static_cast<uint8_t*>(malloc(size));
-  if (!image || !pixels) {
-    free(image);
-    free(pixels);
-    return NULL;
-  }
-  card_pixels(width, height, kToneBlue, chosen, is_chosen, pixels);
-  for (size_t i = 0; i < size; i += 4) {
-    const uint8_t red = pixels[i];
-    pixels[i] = pixels[i + 2];
-    pixels[i + 2] = red;
-  }
-  image->header.magic = LV_IMAGE_HEADER_MAGIC;
-  image->header.cf = LV_COLOR_FORMAT_ARGB8888;
-  image->header.w = static_cast<uint32_t>(width);
-  image->header.h = static_cast<uint32_t>(height);
-  image->header.stride = static_cast<uint32_t>(width) * 4;
-  image->data_size = static_cast<uint32_t>(size);
-  image->data = pixels;
-  return image;
-}
-
-void free_image(void* p) {
-  lv_image_dsc_t* image = static_cast<lv_image_dsc_t*>(p);
-  if (!image) return;
-  free(const_cast<uint8_t*>(image->data));
-  free(image);
-}
-
-/* The symbol on the card of a scene that is listed and not made yet (one
- * that is made shows itself in small instead). */
-const char* scene_symbol(int scene) {
-  return scene == kSceneWaterfall ? LV_SYMBOL_TINT : LV_SYMBOL_CHARGE;
 }
 
 /* A control's label says the state it is in, in words: the icon alone is
@@ -90,12 +44,16 @@ const char* action_text(const UiState& state) {
   return "";
 }
 
-/* What a made scene's card says in place of its preview while it cannot be
- * opened; nothing when it can. */
+/* What a card says in its middle while its scene cannot be opened; nothing
+ * when it can. */
 const char* card_note(const UiState& state, int scene) {
+  if (!scene_info(scene).available) return "Soon";
   if ((state.openable >> scene) & 1u) return "";
   return ((state.withdrawn >> scene) & 1u) ? "Unavailable" : "Loading";
 }
+
+/* A name on its card: larger and white on the chosen one. */
+enum NameStyle { kNameHidden = 0, kNameChosen, kNamePlain };
 
 /* The line under a place, as wide as the place and never a dot. */
 void place_mark(void* mark, void* item) {
@@ -121,8 +79,7 @@ Ui::Ui()
       shown_once_(false),
       welcome_(NULL),
       list_(NULL),
-      card_plain_(NULL),
-      card_chosen_(NULL),
+      ticks_(NULL),
       panel_(NULL),
       back_(NULL),
       back_mark_(NULL),
@@ -134,14 +91,13 @@ Ui::Ui()
       more_mark_(NULL),
       fps_(NULL) {
   memset(&shown_, 0, sizeof(shown_));
-  for (int i = 0; i < kSceneCount; ++i) cards_[i] = titles_[i] = rooms_[i] = notes_[i] = NULL;
-  memset(preview_, 0, sizeof(preview_));
+  for (int i = 0; i < kSceneCount; ++i) {
+    titles_[i] = notes_[i] = NULL;
+    name_style_[i] = kNameHidden;
+  }
 }
 
-Ui::~Ui() {
-  free_image(card_plain_);
-  free_image(card_chosen_);
-}
+Ui::~Ui() {}
 
 bool Ui::build_welcome(int width, int height) {
   const Theme& theme = *theme_;
@@ -167,63 +123,77 @@ bool Ui::build_welcome(int width, int height) {
 bool Ui::build_list(int width, int height) {
   const Theme& theme = *theme_;
   lv_obj_t* screen = lv_screen_active();
-  /* --- The list: a heading, one card per scene side by side, and what the
-   * controller does. All three start at the same left edge; the cards share
-   * the width between the margins. --- */
+  /* --- The list: a heading, the gallery's words and what the controller
+   * does. The cards themselves are drawn under this layer (gl/card_gl and
+   * the scenes); here are each card's name, what it says while it cannot be
+   * opened, and under the chosen card a tick per scene. --- */
   lv_obj_t* list = box(screen, width, height);
   if (!list) return false;
   list_ = list;
-  const int card_h = height / 2;
-  const int card_w = (width - 2 * kEdgeMargin - (kSceneCount - 1) * kSpace6) / kSceneCount;
   lv_obj_t* heading = text(list, "Scenes", font_title(), theme.text);
   lv_obj_t* hint = text(list, "Turn to choose        Push to open        Hold BACK to quit",
                         font_body(), theme.dim);
-  lv_obj_t* row = box(list, width - 2 * kEdgeMargin, card_h);
-  if (!heading || !hint || !row) return false;
-  /* The heading belongs to the cards: nearer to them than the hint is. */
+  if (!heading || !hint) return false;
   lv_obj_align(heading, LV_ALIGN_TOP_LEFT, kEdgeMargin, kSpace8);
-  lv_obj_align(row, LV_ALIGN_TOP_LEFT, kEdgeMargin, kSpace8 + kSpace8 + kEdgeMargin);
   lv_obj_align(hint, LV_ALIGN_BOTTOM_LEFT, kEdgeMargin, -kSpace8);
-  lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  lv_obj_set_style_pad_column(row, kSpace6, 0);
-  card_plain_ = card_image(card_w, card_h, theme.accent, false);
-  card_chosen_ = card_image(card_w, card_h, theme.accent, true);
-  if (!card_plain_ || !card_chosen_) return false;
-  /* In a card: the scene in small, then its name, the two a group. */
-  const int room_w = 208, room_h = 128;
   for (int i = 0; i < kSceneCount; ++i) {
-    lv_obj_t* card = box(row, card_w, card_h);
-    if (!card) return false;
-    cards_[i] = card;
-    const SceneInfo& info = scene_info(i);
-    const uint32_t ink = info.available ? theme.text : theme.dim;
-    /* A scene that is made shows itself in small where one not made yet has
-     * its symbol: the room is left here and main.cpp draws into it. */
-    lv_obj_t* room = box(card, room_w, room_h);
-    lv_obj_t* title = text(card, info.name, font_title(), ink);
-    if (!room || !title) return false;
+    lv_obj_t* title = text(list, scene_info(i).name, font_body(), theme.dim);
+    lv_obj_t* note = text(list, "", font_body(), theme.dim);
+    if (!title || !note) return false;
+    lv_obj_set_hidden(title, true);
+    lv_obj_set_hidden(note, true);
     titles_[i] = title;
-    lv_obj_align(room, LV_ALIGN_TOP_MID, 0, kSpace6);
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, kSpace6 + room_h + kSpace4);
-    if (info.available) {
-      rooms_[i] = room;
-      /* While the scene cannot be opened, why, where its preview would be. */
-      lv_obj_t* note = text(room, "", font_body(), theme.dim);
-      if (!note) return false;
-      lv_obj_center(note);
-      notes_[i] = note;
-    } else {
-      lv_obj_t* symbol = text(room, scene_symbol(i), font_display(), ink);
-      lv_obj_t* soon = text(card, "Soon", font_body(), kSoonBlue);
-      if (!symbol || !soon) return false;
-      lv_obj_center(symbol);
-      lv_obj_align(soon, LV_ALIGN_TOP_RIGHT, -kSpace4, kSpace3);
-    }
-    style_card(i, i == 0);
+    notes_[i] = note;
   }
-
+  /* Where the row is: one tick per scene, the chosen one in the accent. */
+  lv_obj_t* ticks = box(list, LV_SIZE_CONTENT, kFocusLine);
+  if (!ticks) return false;
+  ticks_ = ticks;
+  lv_obj_set_flex_flow(ticks, LV_FLEX_FLOW_ROW);
+  lv_obj_set_style_pad_column(ticks, kSpace2, 0);
+  for (int i = 0; i < kSceneCount; ++i) {
+    lv_obj_t* tick = box(ticks, kSpace6, kFocusLine);
+    if (!tick) return false;
+    lv_obj_set_style_radius(tick, kFocusLine / 2, 0);
+    fill(tick, theme.text);
+  }
+  lv_obj_align(ticks, LV_ALIGN_TOP_MID, 0, height * 4 / 5);
   return true;
+}
+
+void Ui::place_cards(const CardSlot* slots, int count) {
+  for (int i = 0; i < kSceneCount; ++i) {
+    /* Words only on the chosen card and its neighbours: the cards fading at
+     * the window's edges are too small and too dark to read. A scene is in
+     * at most one such place, also where the row is a ring. */
+    const CardPlace* card = NULL;
+    for (int n = 0; n < count && !card; ++n) {
+      if (slots[n].card == i && slots[n].place.opacity > 0.9f) card = &slots[n].place;
+    }
+    const bool chosen = card && card->chosen > 0.5f;
+    const bool open = (shown_.openable >> i) & 1u;
+    const int style = !card ? kNameHidden : (chosen ? kNameChosen : kNamePlain);
+    /* A style is set only when it changes: setting one redraws the label. */
+    if (style != name_style_[i]) {
+      lv_obj_set_hidden(obj(titles_[i]), !card);
+      lv_obj_set_hidden(obj(notes_[i]), !card);
+      if (card) lv_obj_set_style_text_font(obj(titles_[i]), chosen ? font_title() : font_body(), 0);
+      name_style_[i] = style;
+    }
+    if (!card) continue;
+    lv_obj_set_style_text_color(obj(titles_[i]),
+                                lv_color_hex(chosen && open ? theme_->text : theme_->dim), 0);
+    /* The name in the card's lower left corner, over its shade. */
+    const lv_font_t* font = chosen ? font_title() : font_body();
+    const int inset = chosen ? kSpace6 : kSpace4;
+    const int left = static_cast<int>(card->x - card->w * 0.5f) + inset;
+    const int bottom = static_cast<int>(card->y + card->h * 0.5f) - inset;
+    lv_obj_set_pos(obj(titles_[i]), left, bottom - lv_font_get_line_height(font));
+    /* The note in the card's middle. */
+    lv_obj_update_layout(obj(notes_[i]));
+    lv_obj_set_pos(obj(notes_[i]), static_cast<int>(card->x) - lv_obj_get_width(obj(notes_[i])) / 2,
+                   static_cast<int>(card->y) - lv_obj_get_height(obj(notes_[i])) / 2);
+  }
 }
 
 bool Ui::build_panel(int width, int height) {
@@ -293,35 +263,7 @@ bool Ui::init(int width, int height, const Theme& theme) {
   fps_ = fps;
   lv_obj_align(fps, LV_ALIGN_BOTTOM_RIGHT, -kEdgeMargin, -kSpace8);
 
-  /* Where the previews go, now that everything has its place. */
-  lv_obj_update_layout(screen);
-  for (int i = 0; i < kSceneCount; ++i) {
-    if (!rooms_[i]) continue;
-    lv_area_t area;
-    lv_obj_get_coords(obj(rooms_[i]), &area);
-    preview_[i][0] = area.x1;
-    preview_[i][1] = area.y1;
-    preview_[i][2] = area.x2 + 1;
-    preview_[i][3] = area.y2 + 1;
-  }
   return true;
-}
-
-bool Ui::preview_box(int scene, int* left, int* top, int* right, int* bottom) const {
-  if (scene < 0 || scene >= kSceneCount) return false;
-  const int* box = preview_[scene];
-  if (box[2] <= box[0] || box[3] <= box[1]) return false;
-  *left = box[0];
-  *top = box[1];
-  *right = box[2];
-  *bottom = box[3];
-  return true;
-}
-
-void Ui::style_card(int scene, bool selected) {
-  /* The whole look is the picture: the surface, its edge, and for the chosen
-   * card the line at its foot and the light over it. */
-  lv_obj_set_style_bg_image_src(obj(cards_[scene]), selected ? card_chosen_ : card_plain_, 0);
 }
 
 bool Ui::show(const UiState& state) {
@@ -338,17 +280,19 @@ bool Ui::show(const UiState& state) {
     lv_obj_set_hidden(obj(list_), state.screen != Navigator::kList);
   }
   if (first || state.openable != shown_.openable || state.withdrawn != shown_.withdrawn) {
-    /* A made scene that cannot open now (still loading, or withdrawn) is
-     * dimmed as one not made yet is, and says which of the two it is. */
+    /* A scene that cannot open now says why in its card's middle; its name
+     * is dimmed where place_cards() puts it. */
     for (int i = 0; i < kSceneCount; ++i) {
-      const bool open = (state.openable >> i) & 1u;
-      lv_obj_set_style_text_color(obj(titles_[i]), lv_color_hex(open ? theme_->text : theme_->dim),
-                                  0);
-      if (notes_[i]) lv_label_set_text_static(obj(notes_[i]), card_note(state, i));
+      lv_label_set_text_static(obj(notes_[i]), card_note(state, i));
     }
   }
   if (first || state.selected != shown_.selected) {
-    for (int i = 0; i < kSceneCount; ++i) style_card(i, i == state.selected);
+    for (int i = 0; i < kSceneCount; ++i) {
+      lv_obj_t* tick = lv_obj_get_child(obj(ticks_), i);
+      const bool on = i == state.selected;
+      lv_obj_set_style_bg_color(tick, lv_color_hex(on ? theme_->accent : theme_->text), 0);
+      lv_obj_set_style_bg_opa(tick, on ? LV_OPA_COVER : LV_OPA_20, 0);
+    }
     lv_label_set_text_static(obj(panel_title_), scene_info(state.selected).name);
   }
   show_panel(state, first);

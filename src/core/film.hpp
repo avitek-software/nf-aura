@@ -19,7 +19,7 @@ struct FilmFormat {
   /* A film with dark sides stores the `margin` columns at either side as
    * `packed_margin` columns; both 0 for a film stored as it is shown. */
   int margin, packed_margin;
-  int card_width; /* the central columns a card shows */
+  int card_width; /* the central columns a card may show */
   int fps, frames;
 };
 
@@ -36,15 +36,22 @@ uint32_t film_loop_ms(const FilmFormat& film);
 struct FilmBox {
   float x, y, w, h; /* centre and half extents, in clip coordinates */
 };
-enum FilmView { kFilmScreen, kFilmCard };
 /* The largest box of the film's shape inside x0..x1, y0..y1 of a window of
  * `width` x `height` pixels; no extent when there is no room. */
 FilmBox fit_film(const FilmFormat& film, int width, int height, float x0, float y0, float x1,
-                 float y1, FilmView view = kFilmScreen);
+                 float y1);
+
+/* The part of each stored exposure that fills a card of `aspect` (width over
+ * height) without stretching: `crop` gets the stored column and row of its
+ * top left and of its bottom right, each 0 to 1. It is cut about the
+ * picture's middle from the card_width columns a card may show, and from
+ * less of the height when the card is wider than they are. */
+void film_crop(const FilmFormat& film, float aspect, float* crop);
 
 /* The picture as a triangle strip of 8 corners (the two packed sides and the
- * middle between them), then the card's 4. Each corner is its place in the
- * box (x, y from 0 to 1, y down) and the stored column there (0 to 1). */
+ * middle between them), then a card's 4 (its columns come from film_crop).
+ * Each corner is its place in the box (x, y from 0 to 1, y down) and the
+ * stored column there (0 to 1). */
 void film_mesh(const FilmFormat& film, float* corners);
 
 struct FilmFrame {

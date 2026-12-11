@@ -28,11 +28,11 @@ class FilmGl {
   /* Over the whole window. `interpolate` mixes the two exposures of `frame`
    * (four samples a fragment); without it the current one is shown (two). */
   void draw(const FilmFrame& frame, float exposure, bool interpolate);
-  /* The card's part of the film fitted inside a box (window coordinates, y
-   * up), its edges feathered onto the card. `keyed` also lets the card show
-   * through the film's darkest parts, for a subject on black. */
+  /* On a card: the film fills the box x0..x1, y0..y1 (window coordinates, y
+   * up) from its middle, without stretching, with corners rounded by
+   * `radius` pixels, blended over what is there by `opacity`. */
   void draw_preview(const FilmFrame& frame, float exposure, float x0, float y0, float x1, float y1,
-                    bool keyed);
+                    float radius, float opacity);
   void shutdown();
 
  private:
@@ -41,11 +41,15 @@ class FilmGl {
 
   struct Pass {
     unsigned program;
-    int corner, box, y0, uv0, y1, uv1, blend, exposure, card;
+    int corner, box, y0, uv0, y1, uv1, blend, exposure, card, crop, ext, rounded, half_size, radius,
+        opacity;
+  };
+  /* A card's box and look; NULL for the film over the whole window. */
+  struct Card {
+    float x0, y0, x1, y1, radius, opacity;
   };
   bool prepare(Pass* pass, bool interpolate);
-  void paint(const FilmFrame& frame, float exposure, bool interpolate, FilmView view, bool keyed,
-             float x0, float y0, float x1, float y1);
+  void paint(const FilmFrame& frame, float exposure, bool interpolate, const Card* card);
 
   Pass smooth_, single_;
   FilmFormat film_;

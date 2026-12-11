@@ -18,8 +18,9 @@ void WaterGl::draw(const FilmFrame& frame, Quality::Level quality) {
   film_.draw(frame, 1.0f, quality == Quality::kFull);
 }
 
-void WaterGl::draw_preview(const FilmFrame& frame, float x0, float y0, float x1, float y1) {
-  film_.draw_preview(frame, 1.0f, x0, y0, x1, y1, false);
+void WaterGl::draw_preview(const FilmFrame& frame, float x0, float y0, float x1, float y1,
+                           float radius, float opacity) {
+  film_.draw_preview(frame, 1.0f, x0, y0, x1, y1, radius, opacity);
 }
 
 }  // namespace aura

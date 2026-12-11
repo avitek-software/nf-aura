@@ -24,9 +24,9 @@ void FireGl::draw(const Fire& fire, Quality::Level quality) {
   film_.draw(fire.film_frame(), exposure_of(fire), quality == Quality::kFull);
 }
 
-void FireGl::draw_preview(const Fire& fire, float x0, float y0, float x1, float y1) {
-  /* The fire stands on black: the card shows through around it. */
-  film_.draw_preview(fire.film_frame(), exposure_of(fire), x0, y0, x1, y1, true);
+void FireGl::draw_preview(const Fire& fire, float x0, float y0, float x1, float y1, float radius,
+                          float opacity) {
+  film_.draw_preview(fire.film_frame(), exposure_of(fire), x0, y0, x1, y1, radius, opacity);
 }
 
 }  // namespace aura

@@ -10,9 +10,14 @@
 namespace aura {
 namespace {
 
+/* Over the window the stored column comes with each corner; on a card it is
+ * the film's crop for the card's shape. `at` is the fragment's place from
+ * the card's middle, in pixels (`ext`: half the card's size). */
 const char* const kVertex =
-    "attribute vec3 corner; uniform vec4 box; varying mediump vec2 st,local;\n"
-    "void main(){ st=corner.zy; local=corner.xy; gl_Position=vec4(box.xy+box.zw*"
+    "attribute vec3 corner; uniform vec4 box, crop; uniform vec2 ext; uniform float card;\n"
+    "varying mediump vec2 st; varying vec2 at;\n"
+    "void main(){ st=mix(corner.zy, mix(crop.xy,crop.zw,corner.xy), card);"
+    "at=(2.*corner.xy-1.)*ext; gl_Position=vec4(box.xy+box.zw*"
     "vec2(2.*corner.x-1.,1.-2.*corner.y),0.,1.); }";
 
 /* Full-range Y'CbCr: neutral chroma is byte 128, not 0.5. Mix exposures
@@ -27,13 +32,19 @@ const char* const kSmooth = FILM_INPUT
     "uniform sampler2D y1,uv1; uniform float blend; void main(){"
     "float y=mix(texture2D(y0,st).r,texture2D(y1,st).r,blend);"
     "vec2 c=mix(texture2D(uv0,st).ra,texture2D(uv1,st).ra,blend);" FILM_OUTPUT "}";
-/* card.x: on a card, feather the edges; card.y: and key the dark out. */
-const char* const kSingle = FILM_INPUT
-    "varying mediump vec2 local; uniform vec2 card; void main(){float y=texture2D(y0,st).r;"
+/* On a card the corners are round: the distance to the rounded edge, a
+ * pixel wide, is the alpha. (A uniform shared with the vertex shader would
+ * have to match its precision, so the fragment's own have other names.) A card is up to 512 pixels
+ * wide, where mediump would place its edge to half a pixel: highp where the GPU has it. */
+const char* const kSingle =
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define AT highp\n#else\n#define AT "
+    "mediump\n#endif\n" FILM_INPUT
+    "varying AT vec2 at; uniform AT vec2 half_size; uniform float rounded,radius,opacity;"
+    "void main(){float y=texture2D(y0,st).r;"
     "vec2 c=texture2D(uv0,st).ra;" FILM_OUTPUT
-    "vec2 edge=min(local,1.-local);"
-    "gl_FragColor.a=mix(1.,mix(1.,smoothstep(.035,.15,y),card.y)*"
-    "smoothstep(0.,.08,min(edge.x,edge.y)),card.x);}";
+    "AT vec2 q=abs(at)-half_size+radius;"
+    "AT float d=length(max(q,0.))+min(max(q.x,q.y),0.)-radius;"
+    "gl_FragColor.a=mix(1.,opacity*(1.-smoothstep(-.75,.75,d)),rounded);}";
 #undef FILM_INPUT
 #undef FILM_OUTPUT
 
@@ -83,9 +94,19 @@ bool FilmGl::prepare(Pass* pass, bool interpolate) {
   pass->uv1 = glGetUniformLocation(pass->program, "uv1");
   pass->blend = glGetUniformLocation(pass->program, "blend");
   pass->card = glGetUniformLocation(pass->program, "card");
+  pass->crop = glGetUniformLocation(pass->program, "crop");
+  pass->ext = glGetUniformLocation(pass->program, "ext");
+  pass->rounded = glGetUniformLocation(pass->program, "rounded");
+  pass->half_size = glGetUniformLocation(pass->program, "half_size");
+  pass->radius = glGetUniformLocation(pass->program, "radius");
+  pass->opacity = glGetUniformLocation(pass->program, "opacity");
+  /* The vertex shader's card and crop are in both programs; the rest of a
+   * card's look only in the one that draws cards. */
   return pass->corner >= 0 && pass->box >= 0 && pass->y0 >= 0 && pass->uv0 >= 0 &&
-         pass->exposure >= 0 &&
-         (interpolate ? (pass->y1 >= 0 && pass->uv1 >= 0 && pass->blend >= 0) : pass->card >= 0);
+         pass->exposure >= 0 && pass->card >= 0 && pass->crop >= 0 &&
+         (interpolate ? (pass->y1 >= 0 && pass->uv1 >= 0 && pass->blend >= 0)
+                      : (pass->ext >= 0 && pass->rounded >= 0 && pass->half_size >= 0 &&
+                         pass->radius >= 0 && pass->opacity >= 0));
 }
 
 bool FilmGl::init(const FilmFormat& film, const unsigned char* begin, const unsigned char* end,
@@ -152,28 +173,50 @@ bool FilmGl::upload(int frames) {
   return true;
 }
 
-void FilmGl::paint(const FilmFrame& f, float exposure, bool interpolate, FilmView view, bool keyed,
-                   float x0, float y0, float x1, float y1) {
+void FilmGl::paint(const FilmFrame& f, float exposure, bool interpolate, const Card* card) {
   const Pass& pass = interpolate ? smooth_ : single_;
   if (!pass.program || !ready()) return;
   if (f.current < 0 || f.current >= frames_ || f.next < 0 || f.next >= frames_) return;
-  const FilmBox b = fit_film(film_, width_, height_, x0, y0, x1, y1, view);
   glUseProgram(pass.program);
   glBindBuffer(GL_ARRAY_BUFFER, vbo_);
   glEnableVertexAttribArray(pass.corner);
   glVertexAttribPointer(pass.corner, 3, GL_FLOAT, GL_FALSE, 0, 0);
-  glUniform4f(pass.box, b.x, b.y, b.w, b.h);
   glUniform1f(pass.exposure, exposure);
+  glUniform1f(pass.card, card ? 1.f : 0.f);
+  if (card) {
+    /* The box as it is, in pixels for the corners and the film's crop. */
+    const float w = (card->x1 - card->x0) * .5f * static_cast<float>(width_);
+    const float h = (card->y1 - card->y0) * .5f * static_cast<float>(height_);
+    float crop[4];
+    film_crop(film_, h > 0.f ? w / h : 0.f, crop);
+    glUniform4f(pass.box, (card->x0 + card->x1) * .5f, (card->y0 + card->y1) * .5f,
+                (card->x1 - card->x0) * .5f, (card->y1 - card->y0) * .5f);
+    glUniform4f(pass.crop, crop[0], crop[1], crop[2], crop[3]);
+    glUniform2f(pass.ext, w * .5f, h * .5f);
+    glUniform1f(pass.rounded, 1);
+    glUniform2f(pass.half_size, w * .5f, h * .5f);
+    glUniform1f(pass.radius, card->radius);
+    glUniform1f(pass.opacity, card->opacity);
+  } else {
+    const FilmBox b = fit_film(film_, width_, height_, -1, -1, 1, 1);
+    glUniform4f(pass.box, b.x, b.y, b.w, b.h);
+    glUniform4f(pass.crop, 0, 0, 1, 1);
+    if (!interpolate) {
+      glUniform2f(pass.ext, 1, 1);
+      glUniform1f(pass.rounded, 0);
+      glUniform2f(pass.half_size, 1, 1);
+      glUniform1f(pass.radius, 0);
+      glUniform1f(pass.opacity, 1);
+    }
+  }
   if (interpolate) {
     bind_plane(2, pass.y1, textures_[2 * f.next]);
     bind_plane(3, pass.uv1, textures_[2 * f.next + 1]);
     glUniform1f(pass.blend, f.blend);
-  } else {
-    glUniform2f(pass.card, view == kFilmCard ? 1.f : 0.f, keyed ? 1.f : 0.f);
   }
   bind_plane(1, pass.uv0, textures_[2 * f.current + 1]);
   bind_plane(0, pass.y0, textures_[2 * f.current]);
-  if (view == kFilmCard) {
+  if (card) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDrawArrays(GL_TRIANGLE_STRIP, 8, 4);
@@ -187,12 +230,14 @@ void FilmGl::paint(const FilmFrame& f, float exposure, bool interpolate, FilmVie
 }
 
 void FilmGl::draw(const FilmFrame& frame, float exposure, bool interpolate) {
-  paint(frame, exposure, interpolate, kFilmScreen, false, -1, -1, 1, 1);
+  paint(frame, exposure, interpolate, NULL);
 }
 
 void FilmGl::draw_preview(const FilmFrame& frame, float exposure, float x0, float y0, float x1,
-                          float y1, bool keyed) {
-  paint(frame, exposure, false, kFilmCard, keyed, x0, y0, x1, y1);
+                          float y1, float radius, float opacity) {
+  if (!(x1 > x0) || !(y1 > y0) || !(opacity > 0.f)) return;
+  const Card card = {x0, y0, x1, y1, radius, opacity};
+  paint(frame, exposure, false, &card);
 }
 
 void FilmGl::shutdown() {

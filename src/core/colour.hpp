@@ -18,6 +18,9 @@ struct Rgb {
 const Rgb kSkyBlue = {56.0f, 189.0f, 248.0f};
 const Rgb kPaleBlue = {224.0f, 242.0f, 254.0f};
 const uint32_t kToneBlue = 0x4d8cff;
+/* The night ground of a card whose scene has no picture of its own: a step
+ * above the window's own dark, tinted towards the accent's blue. */
+const uint32_t kCardGround = 0x15191c;
 
 /* 0xRRGGBB. */
 inline Rgb rgb(uint32_t colour) {

@@ -55,9 +55,22 @@ void the_generator_is_fixed_by_its_seed_and_stays_below_one() {
   CHECK(differs); /* another seed, other values */
 }
 
+void a_ring_has_no_ends() {
+  check::current = __func__;
+  CHECK(aura::move_round(0, 1, 3) == 1 && aura::move_round(2, 1, 3) == 0);
+  CHECK(aura::move_round(0, -1, 3) == 2 && aura::move_round(1, -1, 3) == 0);
+  CHECK(aura::move_round(1, 3, 3) == 1 && aura::move_round(1, -6, 3) == 1);
+  /* A batched turn at either limit of an int: INT_MAX is 1 more than a
+   * multiple of 3, INT_MIN 2 less. */
+  CHECK(aura::move_round(2, INT_MAX, 3) == 0);
+  CHECK(aura::move_round(0, INT_MIN, 3) == 1);
+  CHECK(aura::move_round(0, 5, 1) == 0); /* a ring of one */
+}
+
 }  // namespace
 
 void run_core_numbers_tests() {
+  a_ring_has_no_ends();
   a_step_is_at_most_a_quarter_of_a_second();
   clamp01_keeps_to_the_range_and_takes_what_is_no_number_as_nothing();
   clamp_int_keeps_both_ends();

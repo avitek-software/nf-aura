@@ -14,7 +14,9 @@ Calm animated scenes for the iDrive screen, made for relaxing and for the
 passengers, on the [NBT App SDK](https://github.com/NBTFoundry/sdk), installed
 and launched through [NBT Manager](https://github.com/NBTFoundry/manager).
 
-It opens on a welcome, then a list of scenes side by side. The first scene is
+It opens on a welcome, then a gallery of scenes: the chosen one stands large
+in the middle, moving, and turning the knob slides the row under it, either
+way round: after the last scene comes the first. The first scene is
 **Spectrum**, bars that move like a spectrum analyser's. **Fireplace** plays
 a photographic loop of a real hearth with optional wood crackle. Its flames
 move independently of the microphone and the sound toggle. **Waterfall**
@@ -62,10 +64,10 @@ of BMW AG.
 
 | Folder | Holds | May use |
 | --- | --- | --- |
-| `src/core/` | what the app decides: the signal, the way through the screens, quality, themes | the C and C++ libraries only |
+| `src/core/` | what the app decides: the signal, the way through the screens, where the gallery's cards stand, quality, themes | the C and C++ libraries only |
 | `src/scenes/<scene>/` | a scene: its logic, and its drawing in files named `*_gl` | `core/`; OpenGL ES 2 and the SDK in `*_gl` files only |
-| `src/look/` | pictures computed once into pixels: the backdrop's light, a card, the hue rail | `core/`, the C and C++ libraries |
-| `src/gl/` | OpenGL ES 2 shared by the screens: shaders, a textured quad, a photographic film, the backdrop, LVGL's display | `look/`, the SDK, LVGL |
+| `src/look/` | pictures computed once into pixels: the backdrop's light, the hue rail | `core/`, the C and C++ libraries |
+| `src/gl/` | OpenGL ES 2 shared by the screens: shaders, a textured quad, a photographic film, a gallery card's frame, the backdrop, LVGL's display | `look/`, the SDK, LVGL |
 | `src/ui/` | the panels, in LVGL widgets | `core/`, `look/`, LVGL, the SDK |
 | `src/platform/` | the outside world behind small functions: frame timing, the controller, the scenes' audio output, the saved colour | `core/`, the SDK |
 | `src/main.cpp` | the loop that puts them together | everything |

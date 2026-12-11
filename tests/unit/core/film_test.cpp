@@ -50,20 +50,47 @@ void a_film_that_cannot_be_played_is_refused() {
   CHECK(!aura::film_valid(film));
 }
 
-void a_film_keeps_its_shape_in_the_scene_and_the_card() {
+void a_film_keeps_its_shape_in_the_window() {
   check::current = __func__;
   /* The panorama fills the 1280x480 scene without stretching. */
   aura::FilmBox b = aura::fit_film(kPacked, 1280, 480, -1, -1, 1, 1);
   CHECK(near(b.x, 0) && near(b.y, 0));
   CHECK(near(b.w, 1) && near(b.h, 1));
-  /* The panorama itself would be only 48 pixels high in the card. */
+  /* In a narrow box it is only 48 pixels high. */
   b = aura::fit_film(kPacked, 1280, 480, .5f, -.4f, .7f, .4f);
   CHECK(near(b.x, .6f) && near(b.y, 0));
   CHECK(near(b.w, .1f) && near(b.h, 48.0f / 480));
-  /* The card's 480:300 middle occupies 128x80. */
-  b = aura::fit_film(kPacked, 1280, 480, .5f, -.4f, .7f, .4f, aura::kFilmCard);
-  CHECK(near(b.x, .6f) && near(b.y, 0));
-  CHECK(near(b.w, .1f) && near(b.h, 80.0f / 480));
+}
+
+void a_card_is_filled_from_the_middle_of_the_picture_without_stretching() {
+  check::current = __func__;
+  float c[4];
+  /* A 320x208 card of a film stored as shown: 300 rows high it would be
+   * 461.5 columns wide, less than the 480 a card may show. All the height,
+   * columns 169.2 to 630.8 of 800. */
+  aura::film_crop(kPlain, 320.0f / 208.0f, c);
+  CHECK(near(c[0], 169.231f / 800) && near(c[2], 630.769f / 800));
+  CHECK(near(c[1], 0) && near(c[3], 1));
+  /* A 512x304 card would want 505 columns: it gets the 480 there are, and
+   * 480 x 304 / 512 = 285 rows of the 300, 7.5 cut at top and bottom. */
+  aura::film_crop(kPlain, 512.0f / 304.0f, c);
+  CHECK(near(c[0], 160.0f / 800) && near(c[2], 640.0f / 800));
+  CHECK(near(c[1], 7.5f / 300) && near(c[3], 292.5f / 300));
+  /* With dark sides stored thin, column 160 of the picture is stored column
+   * 160 - 96 + 8 = 72 of 624. */
+  aura::film_crop(kPacked, 512.0f / 304.0f, c);
+  CHECK(near(c[0], 72.0f / 624) && near(c[2], 552.0f / 624));
+}
+
+void a_card_with_no_shape_shows_all_a_card_may() {
+  check::current = __func__;
+  float c[4];
+  aura::film_crop(kPlain, 0.0f, c);
+  CHECK(near(c[0], 0.2f) && near(c[2], 0.8f) && near(c[1], 0) && near(c[3], 1));
+  aura::film_crop(kPlain, -3.0f, c);
+  CHECK(near(c[0], 0.2f) && near(c[2], 0.8f));
+  aura::film_crop(kPlain, nanf(""), c);
+  CHECK(near(c[0], 0.2f) && near(c[2], 0.8f) && near(c[1], 0) && near(c[3], 1));
 }
 
 void a_box_with_no_room_draws_nothing() {
@@ -149,7 +176,9 @@ void the_chosen_card_plays_and_the_rest_settles() {
 void run_core_film_tests() {
   a_film_knows_its_strip_and_its_loop();
   a_film_that_cannot_be_played_is_refused();
-  a_film_keeps_its_shape_in_the_scene_and_the_card();
+  a_film_keeps_its_shape_in_the_window();
+  a_card_is_filled_from_the_middle_of_the_picture_without_stretching();
+  a_card_with_no_shape_shows_all_a_card_may();
   a_box_with_no_room_draws_nothing();
   packed_sides_are_stretched_and_the_middle_is_not();
   a_film_stored_as_shown_has_no_sides_to_stretch();

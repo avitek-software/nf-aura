@@ -7,7 +7,7 @@ namespace aura {
 namespace {
 
 const Theme kThemes[] = {
-    {"bmw", 0x080808, 0xffffff, 0xa9abae, 0xe7222e}, /* the red of BMW M */
+    {"bmw", 0x080808, 0xffffff, 0xa9abae, 0x81c4ff}, /* the light blue of BMW M */
     {"mini", 0x05080c, 0xffffff, 0xa8b4c0, 0x38d8f0},
     {"supra", 0x060606, 0xffffff, 0xb0aeac, 0xf85828},
 };

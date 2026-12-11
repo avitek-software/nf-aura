@@ -35,6 +35,15 @@ inline int move_within(int current, int steps, int last) {
   return current + steps;
 }
 
+/* `current` (0 to `count` - 1) moved by `steps` round a ring of `count`
+ * places: after the last comes the first, and before the first the last.
+ * `count` is at least 1. The steps are reduced first: a batched turn may be
+ * near either limit of an int. */
+inline int move_round(int current, int steps, int count) {
+  const int moved = (current + steps % count) % count;
+  return moved < 0 ? moved + count : moved;
+}
+
 /* xorshift32, 0 to 1 below 1: small, fast and the same on every target, so
  * a fixed seed gives fixed values a test can assert. `*state` is never 0. */
 inline float random_unit(uint32_t* state) {
