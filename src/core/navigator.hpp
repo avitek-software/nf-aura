@@ -15,7 +15,6 @@ enum SceneId { kSceneSpectrum = 0, kSceneFireplace, kSceneWaterfall, kSceneCount
 
 struct SceneInfo {
   const char* name;
-  bool available;   /* false: listed, not made yet */
   bool has_mic;     /* action: microphone / demo signal */
   bool has_sound;   /* action: scene sound on / off */
   bool has_colours; /* a colour sheet after the action */

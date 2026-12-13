@@ -47,7 +47,6 @@ const char* action_text(const UiState& state) {
 /* What a card says in its middle while its scene cannot be opened; nothing
  * when it can. */
 const char* card_note(const UiState& state, int scene) {
-  if (!scene_info(scene).available) return "Soon";
   if ((state.openable >> scene) & 1u) return "";
   return ((state.withdrawn >> scene) & 1u) ? "Unavailable" : "Loading";
 }

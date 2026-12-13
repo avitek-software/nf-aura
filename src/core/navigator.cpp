@@ -10,9 +10,9 @@ const uint32_t kWelcomeMs = 2600;
 const uint32_t kPanelMs = 4000;
 
 const SceneInfo kScenes[kSceneCount] = {
-    {"Spectrum", true, true, false, true, false},
-    {"Fireplace", true, false, true, false, true},
-    {"Waterfall", true, false, true, false, true},
+    {"Spectrum", true, false, true, false},
+    {"Fireplace", false, true, false, true},
+    {"Waterfall", false, true, false, true},
 };
 
 }  // namespace
@@ -151,8 +151,7 @@ void Navigator::withdraw(int scene) {
 }
 
 bool Navigator::can_open(int scene) const {
-  return scene >= 0 && scene < kSceneCount && scene_info(scene).available && !loading_[scene] &&
-         !withdrawn_[scene];
+  return scene >= 0 && scene < kSceneCount && !loading_[scene] && !withdrawn_[scene];
 }
 
 bool Navigator::take_action() {

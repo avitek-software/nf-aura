@@ -426,11 +426,8 @@ int main(int argc, char** argv) {
     nav.step(dt);
     if (nav.take_action()) take_action(nav, &source, &sound);
     if (nav.take_refused()) {
-      const aura::SceneInfo& info = aura::scene_info(nav.selected());
-      nbt::app::log_info("%s: %s", info.name,
-                         !info.available                 ? "not made yet"
-                         : nav.withdrawn(nav.selected()) ? "withdrawn"
-                                                         : "not ready");
+      nbt::app::log_info("%s: %s", aura::scene_info(nav.selected()).name,
+                         nav.withdrawn(nav.selected()) ? "withdrawn" : "not ready");
     }
     if (nav.screen() != screen_before) log_screen(nav);
     const bool in_scene = nav.screen() == aura::Navigator::kScene;
