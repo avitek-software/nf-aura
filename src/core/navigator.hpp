@@ -55,6 +55,9 @@ class Navigator {
   SpectrumColour& colours() { return colours_; }
   /* True once after a push on the microphone or sound control. */
   bool take_action();
+  /* The detents turned on the list since the last call (clockwise
+   * positive, at most 1000 either way): the gallery slides by them. */
+  int take_list_turn();
   /* True once after a push on a scene that cannot be opened now. */
   bool take_refused();
   /* A made scene whose pictures are still loading: a push on it is refused
@@ -78,6 +81,7 @@ class Navigator {
   uint32_t welcome_ms_;
   uint32_t panel_ms_;
   bool action_, refused_;
+  int list_turn_;
   bool loading_[kSceneCount];
   bool withdrawn_[kSceneCount];
   SpectrumColour colours_;

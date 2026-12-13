@@ -3,6 +3,7 @@
 
 #include "check.hpp"
 #include "core/colour.hpp"
+#include "core/gallery.hpp"
 #include "core/navigator.hpp"
 
 namespace {
@@ -147,6 +148,43 @@ void waterfall_opens_on_its_own_sound_control() {
   nav.push();
   CHECK(nav.take_action());
   CHECK(!nav.colour_open());
+}
+
+void the_gallery_is_told_every_detent_turned_on_the_list() {
+  check::current = __func__;
+  aura::Navigator nav;
+  nav.turn(1); /* ends the welcome only: the row does not move */
+  CHECK(nav.take_list_turn() == 0);
+  /* Two quick detents clockwise and one back, before the loop reads them:
+   * the row is told +1, with its direction, not the scene it ends on. */
+  nav.turn(2);
+  nav.turn(-1);
+  CHECK(nav.take_list_turn() == 1);
+  CHECK(nav.take_list_turn() == 0); /* once */
+  /* From Fireplace two places on, round to Spectrum: told +2, not -1. */
+  nav.turn(2);
+  CHECK(nav.selected() == aura::kSceneSpectrum);
+  CHECK(nav.take_list_turn() == 2);
+  nav.turn(-1);
+  nav.push(); /* in a scene a turn moves its panel, not the row */
+  nav.turn(1);
+  CHECK(nav.take_list_turn() == -1);
+  nav.back();
+  nav.turn(INT_MAX); /* a batched turn as large as an int holds */
+  nav.turn(INT_MAX);
+  const int told = nav.take_list_turn();
+  CHECK(told > 0 && told <= 1000);
+  /* From the first scene, two such turns: INT_MAX is one more than a
+   * multiple of three, so the list is two scenes on, and what the gallery is
+   * told must bring it there too. */
+  aura::Navigator fresh;
+  fresh.push();
+  fresh.turn(INT_MAX);
+  fresh.turn(INT_MAX);
+  CHECK(fresh.selected() == 2);
+  aura::Gallery gallery(aura::kSceneCount);
+  gallery.turn(fresh.take_list_turn());
+  CHECK(gallery.chosen() == fresh.selected());
 }
 
 void open_colours(aura::Navigator* nav) {
@@ -369,6 +407,7 @@ void run_core_navigator_tests() {
   in_a_scene_the_knob_chooses_between_the_back_arrow_and_the_action();
   fireplace_opens_on_the_sound_control();
   waterfall_opens_on_its_own_sound_control();
+  the_gallery_is_told_every_detent_turned_on_the_list();
   only_back_closes_the_sheet_and_returns_to_the_ellipsis();
   editing_previews_without_saving_until_push_and_back_rolls_it_back();
   the_ambient_row_disappears_on_loss_and_the_knob_still_reaches_the_slider();

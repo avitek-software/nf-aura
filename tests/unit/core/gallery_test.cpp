@@ -110,6 +110,62 @@ void a_card_leaving_at_one_edge_is_arriving_at_the_other() {
   CHECK(n <= aura::kGallerySlots);
 }
 
+void two_detents_in_one_loop_slide_the_row_two_places_with_the_knob() {
+  check::current = __func__;
+  aura::Gallery gallery(3);
+  /* Clockwise twice before the row is stepped: round a ring of three the
+   * same card is one place back, but the row goes the way the knob went. */
+  gallery.turn(2);
+  CHECK(gallery.chosen() == 2);
+  gallery.step(48); /* about half the way of two places: card 1 in the middle */
+  CHECK(fabsf(place_of(gallery, 1).x - 640) < 40);
+  CHECK(place_of(gallery, 2).x > 640);
+  settle(&gallery);
+  CHECK(near(place_of(gallery, 2).x, 640));
+  gallery.turn(-1); /* and back one: card 1, from the left */
+  gallery.step(48);
+  CHECK(place_of(gallery, 1).x < 640 && place_of(gallery, 2).x > 640);
+}
+
+void a_turn_of_many_detents_goes_round_at_most_once() {
+  check::current = __func__;
+  aura::Gallery gallery(3);
+  gallery.turn(3001); /* 1 place on, after at most one whole turn */
+  CHECK(gallery.chosen() == 1);
+  uint32_t spent = 0;
+  while (gallery.step(33)) spent += 33;
+  CHECK(spent < 600);
+  CHECK(near(place_of(gallery, 1).x, 640));
+}
+
+void a_knob_spun_one_way_for_ever_still_arrives() {
+  check::current = __func__;
+  /* The row is never left to rest between detents: its numbers must not
+   * grow until a float can no longer ease the last bit of the way. */
+  aura::Gallery gallery(3);
+  for (int i = 0; i < 70000; ++i) {
+    gallery.turn(1);
+    gallery.step(16);
+  }
+  int steps = 0;
+  while (gallery.step(16) && steps < 200) ++steps;
+  CHECK(steps < 200 && gallery.at_rest());
+  CHECK(gallery.chosen() == 70000 % 3);
+  CHECK(near(place_of(gallery, 70000 % 3).x, 640));
+}
+
+void a_two_card_row_stops_at_its_ends() {
+  check::current = __func__;
+  aura::Gallery gallery(2);
+  gallery.turn(5);
+  CHECK(gallery.chosen() == 1);
+  settle(&gallery);
+  CHECK(near(place_of(gallery, 1).x, 640));
+  gallery.turn(-9);
+  settle(&gallery);
+  CHECK(gallery.chosen() == 0 && near(place_of(gallery, 0).x, 640));
+}
+
 void turning_the_same_way_for_ever_keeps_the_row_exact() {
   check::current = __func__;
   aura::Gallery gallery(3);
@@ -196,6 +252,10 @@ void run_core_gallery_tests() {
   with_three_cards_the_ring_shows_each_neighbour_again_at_the_far_edge();
   the_row_takes_the_shorter_way_round_to_the_chosen_card();
   a_card_leaving_at_one_edge_is_arriving_at_the_other();
+  two_detents_in_one_loop_slide_the_row_two_places_with_the_knob();
+  a_turn_of_many_detents_goes_round_at_most_once();
+  a_knob_spun_one_way_for_ever_still_arrives();
+  a_two_card_row_stops_at_its_ends();
   turning_the_same_way_for_ever_keeps_the_row_exact();
   the_row_eases_quick_at_first_and_arrives_within_a_third_of_a_second();
   two_cards_are_a_row_with_ends();

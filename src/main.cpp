@@ -448,7 +448,8 @@ int main(int argc, char** argv) {
     sound.set_active(in_scene ? sound_of(nav.selected()) : aura::SceneSound::kNone);
     /* On the list the row follows the knob to the chosen card, whose scene
      * moves in small; a card left settles. */
-    gallery.choose(nav.selected());
+    gallery.turn(nav.take_list_turn());
+    if (gallery.chosen() != nav.selected()) gallery.choose(nav.selected());
     const bool row_moved = gallery.step(dt) && on_list;
     if (on_list) slot_count = gallery.slots(slots, width, height);
     const bool spectrum_moved =

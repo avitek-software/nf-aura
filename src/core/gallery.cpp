@@ -36,12 +36,6 @@ float between(float a, float b, float t) {
   return a + (b - a) * t;
 }
 
-/* `index` on a ring of `count`: 0 to count - 1 for any index. */
-int wrapped(int index, int count) {
-  const int m = index % count;
-  return m < 0 ? m + count : m;
-}
-
 /* The card `offset` places from the middle (negative: to its left). */
 CardPlace place_at(float offset, int width, int height) {
   CardPlace place = {0, 0, 0, 0, 0, 0, 0};
@@ -72,17 +66,40 @@ CardPlace place_at(float offset, int width, int height) {
 Gallery::Gallery(int count)
     : count_(count > 0 ? count : 0), chosen_(0), position_(0.0f), target_(0.0f) {}
 
+void Gallery::turn(int detents) {
+  if (count_ <= 0 || detents == 0) return;
+  if (!ring()) {
+    choose(move_within(chosen_, detents, count_ - 1));
+    return;
+  }
+  /* A batched turn of many detents: the same card, after at most one whole
+   * turn of the row, not hundreds. */
+  if (detents > count_ || detents < -count_) {
+    detents = detents % count_ + (detents > 0 ? count_ : -count_);
+  }
+  chosen_ = move_round(chosen_, detents, count_);
+  target_ += static_cast<float>(detents);
+  recentre();
+}
+
 void Gallery::choose(int index) {
   if (count_ <= 0) return;
   const int to = clamp_int(index, 0, count_ - 1);
   int by = to - chosen_;
   if (ring()) {
     /* The shorter way round; of two equal ways, the one to the right. */
-    by = wrapped(by, count_);
+    by = move_round(0, by, count_);
     if (2 * by > count_) by -= count_;
   }
   chosen_ = to;
   target_ += static_cast<float>(by);
+  if (ring()) recentre();
+}
+
+void Gallery::recentre() {
+  const float turns = floorf(target_ / static_cast<float>(count_)) * static_cast<float>(count_);
+  target_ -= turns;
+  position_ -= turns;
 }
 
 bool Gallery::step(uint32_t dt_ms) {
@@ -101,7 +118,7 @@ int Gallery::slots(CardSlot* slots, int width, int height) const {
     if (!ring() && (i < 0 || i >= count_)) continue;
     const CardPlace place = place_at(static_cast<float>(i) - position_, width, height);
     if (!(place.opacity > 0.0f)) continue;
-    slots[n].card = wrapped(i, count_);
+    slots[n].card = move_round(0, i, count_);
     slots[n].place = place;
     ++n;
   }

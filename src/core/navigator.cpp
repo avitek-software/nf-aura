@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "core/navigator.hpp"
 
+#include "core/gallery.hpp"
 #include "core/numbers.hpp"
 
 namespace aura {
@@ -8,6 +9,18 @@ namespace {
 
 const uint32_t kWelcomeMs = 2600;
 const uint32_t kPanelMs = 4000;
+/* The most detents the list keeps for the gallery between two reads: more
+ * than a hand turns in a frame, and far from an int's limits. */
+const int kMaxListTurn = 1000;
+
+/* `detents` less whole turns of the list, so it stays within kMaxListTurn
+ * and still ends on the same scene. */
+int within_whole_turns(int detents) {
+  const int turn = kMaxListTurn / kSceneCount * kSceneCount;
+  if (detents > kMaxListTurn) return kMaxListTurn - turn + (detents - kMaxListTurn) % turn;
+  if (detents < -kMaxListTurn) return -kMaxListTurn + turn + (detents + kMaxListTurn) % turn;
+  return detents;
+}
 
 const SceneInfo kScenes[kSceneCount] = {
     {"Spectrum", true, false, true, false},
@@ -38,6 +51,7 @@ Navigator::Navigator()
       panel_ms_(0),
       action_(false),
       refused_(false),
+      list_turn_(0),
       loading_(),
       withdrawn_(),
       colours_() {}
@@ -76,10 +90,11 @@ void Navigator::turn(int detents) {
   if (screen_ == kWelcome) {
     screen_ = kList;
   } else if (screen_ == kList) {
-    /* The gallery is a ring when it has three scenes or more (gallery.hpp):
-     * either way round leads to every scene. */
-    selected_ = kSceneCount >= 3 ? move_round(selected_, detents, kSceneCount)
-                                 : move_within(selected_, detents, kSceneCount - 1);
+    /* Round the ring, or within the ends of a row too short for one
+     * (gallery.hpp). The gallery is told the turn itself, with its way. */
+    selected_ = gallery_ring(kSceneCount) ? move_round(selected_, detents, kSceneCount)
+                                          : move_within(selected_, detents, kSceneCount - 1);
+    list_turn_ = within_whole_turns(list_turn_ + within_whole_turns(detents));
   } else if (colour_open()) {
     colours_.turn(detents);
   } else {
@@ -157,6 +172,12 @@ bool Navigator::can_open(int scene) const {
 bool Navigator::take_action() {
   const bool t = action_;
   action_ = false;
+  return t;
+}
+
+int Navigator::take_list_turn() {
+  const int t = list_turn_;
+  list_turn_ = 0;
   return t;
 }
 
