@@ -1,12 +1,13 @@
 
 
-NBTFoundry
+Aura (nf-aura)
 
-NBTFoundry nf-aura
-Copyright (c) 2026 Fabien Poussin
-Original software: MPL-2.0. You may redistribute and modify it under that license.
+Copyright (c) 2026 the Aura authors
+Original software, its icon and the Waterfall recording: MPL-2.0. You may
+redistribute and modify them under that license. Parts started from
+NBTFoundry's application template, Copyright (c) 2026 Fabien Poussin, MPL-2.0.
 This software comes WITHOUT ANY WARRANTY, to the extent permitted by law.
-Original NBTFoundry artwork: MPL-2.0. Trademark rights are separate.
+Not affiliated with or endorsed by BMW AG or NBTFoundry. Trademark rights are separate.
 Source: https://github.com/avitek-software/nf-aura
 When redistributing binaries, include applicable notices and provide the source required by the component licenses.
 
@@ -17,7 +18,7 @@ Head-unit risk and disclaimer
 
 **Installing, updating or modifying head-unit software can permanently render your head unit unusable ("brick" it).** Incorrect software, incompatible hardware or firmware, interrupted writes, power loss and recovery failures can cause data loss or loss of head-unit functions. Recovery may require professional servicing or replacement of the head unit, at your expense.
 
-NBTFoundry is independent software for use only on systems you own or are authorized to modify. You are responsible for deciding whether it is appropriate for your head unit and for understanding the installation and recovery procedures. Compatibility, successful installation and recovery are not guaranteed. Modifications may affect manufacturer support or warranty coverage, subject to applicable law. Use applications only while parked; do not interact with them while driving.
+Aura is independent software for use only on systems you own or are authorized to modify. You are responsible for deciding whether it is appropriate for your head unit and for understanding the installation and recovery procedures. Compatibility, successful installation and recovery are not guaranteed. Modifications may affect manufacturer support or warranty coverage, subject to applicable law. Use applications only while parked; do not interact with them while driving.
 
 The software and documentation are provided **AS IS**, without warranties of any kind, to the maximum extent permitted by applicable law. The authors and contributors do not promise that the software is safe, error-free, compatible with your head unit or suitable for a particular purpose.
 
@@ -25,7 +26,7 @@ To the maximum extent permitted by applicable law, the authors and contributors 
 
 This notice describes risks and supplements the warranty and liability provisions of the applicable software licenses. It does not replace those licenses or impose additional restrictions on the rights they grant.
 
-NBTFoundry is not affiliated with or endorsed by BMW AG. BMW, iDrive and NBT are trademarks of BMW AG and remain its property.
+Aura and its authors are not affiliated with or endorsed by BMW AG or NBTFoundry. BMW, iDrive and NBT are trademarks of BMW AG and remain its property.
 
 ========================================================================
 

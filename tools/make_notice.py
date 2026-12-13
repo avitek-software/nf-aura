@@ -21,13 +21,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SDK = Path(os.environ.get("NBT_SDK_DIR", ROOT.parent / "sdk"))
 RULE = "\n" + "=" * 72 + "\n\n"
 
-HEADER = """NBTFoundry
+HEADER = """Aura (nf-aura)
 
-NBTFoundry nf-aura
-Copyright (c) 2026 Fabien Poussin
-Original software: MPL-2.0. You may redistribute and modify it under that license.
+Copyright (c) 2026 the Aura authors
+Original software, its icon and the Waterfall recording: MPL-2.0. You may
+redistribute and modify them under that license. Parts started from
+NBTFoundry's application template, Copyright (c) 2026 Fabien Poussin, MPL-2.0.
 This software comes WITHOUT ANY WARRANTY, to the extent permitted by law.
-Original NBTFoundry artwork: MPL-2.0. Trademark rights are separate.
+Not affiliated with or endorsed by BMW AG or NBTFoundry. Trademark rights are separate.
 Source: https://github.com/avitek-software/nf-aura
 When redistributing binaries, include applicable notices and provide the source required by the component licenses.
 """

@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # License notices
 
-The repository's original work is licensed as described in its root README and LICENSE. Third-party components retain their own licenses and copyright notices, collected in [NOTICE.txt](NOTICE.txt) (written by `make notice`, `tools/make_notice.py`). Original NBTFoundry artwork is MPL-2.0.
+The repository's original work is licensed as described in its root README and LICENSE. Third-party components retain their own licenses and copyright notices, collected in [NOTICE.txt](NOTICE.txt) (written by `make notice`, `tools/make_notice.py`). Aura's icon (`release/icon.svg`, `release/icon.png`) is MPL-2.0 like the application.
 
 | Component | Licence | Text |
 | --- | --- | --- |
-| This application (`src/`, `tests/`, `tools/`, build files) | MPL-2.0 | [LICENSE](../LICENSE) |
+| This application (`src/`, `tests/`, `tools/`, build files, documentation, icon) | MPL-2.0 | [LICENSE](../LICENSE) |
 | Photographic fireplace strip (adapted from Larvis's *Kaminfeuer*) | CC BY-SA 4.0 | [Source, changes](fireplace.txt); [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt) |
 | Fireplace crackle (an excerpt of BigSoundBank's *Fireplace 5*) | CC0 1.0 | [Source, changes](fireplace.txt); [CC0-1.0](../LICENSES/CC0-1.0.txt) |
 | Photographic waterfall strip (the author's own recording) | MPL-2.0 | [Source, changes](waterfall.txt); [LICENSE](../LICENSE) |
