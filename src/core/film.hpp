@@ -24,8 +24,9 @@ struct FilmFormat {
 };
 
 /* True for a film this code can play: sizes that are positive and even where
- * its 4:2:0 colour needs them, margins inside the picture, 1 to
- * kFilmMaxFrames exposures. Everything below expects a valid film. */
+ * its 4:2:0 colour needs them, stored rows a multiple of 4 bytes (GL's row
+ * alignment), margins inside the picture, 1 to kFilmMaxFrames exposures.
+ * Everything below expects a valid film. */
 bool film_valid(const FilmFormat& film);
 /* The columns each exposure is stored with. */
 int film_stored_width(const FilmFormat& film);

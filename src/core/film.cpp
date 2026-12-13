@@ -12,7 +12,9 @@ bool film_valid(const FilmFormat& film) {
   if (film.margin < 0 || film.packed_margin < 0 || film.packed_margin > film.margin) return false;
   if ((film.margin == 0) != (film.packed_margin == 0)) return false;
   if (2 * film.margin >= film.width) return false;
-  if (film_stored_width(film) % 2 != 0) return false;
+  /* Each plane's rows are uploaded with GL's default alignment of 4 bytes:
+   * a Y row is `stored` bytes, a CbCr row as many. */
+  if (film_stored_width(film) % 4 != 0) return false;
   if (film.card_width <= 0 || film.card_width > film.width - 2 * film.margin) return false;
   /* A loop's length in milliseconds stays far inside 32 bits. */
   return film.fps > 0 && film.fps <= 1000 && film.frames > 0 && film.frames <= kFilmMaxFrames;

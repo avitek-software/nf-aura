@@ -141,6 +141,16 @@ bool FilmGl::init(const FilmFormat& film, const unsigned char* begin, const unsi
   glBindBuffer(GL_ARRAY_BUFFER, 0);
   frames_ = film_.frames;
   glGenTextures(frames_ * 2, textures_);
+  const GLenum err = glGetError();
+  if (!vbo_ || !textures_[0] || err != GL_NO_ERROR) {
+    if (err != GL_NO_ERROR) {
+      nbt::app::log_info("%s: set-up: GL error 0x%x", name_, err);
+    } else {
+      nbt::app::log_info("%s: set-up: no %s name", name_, vbo_ ? "texture" : "buffer");
+    }
+    shutdown();
+    return false;
+  }
   return true;
 }
 

@@ -37,6 +37,11 @@ void a_film_that_cannot_be_played_is_refused() {
   film.width = 801;
   CHECK(!aura::film_valid(film));
   film = kPlain;
+  film.width = 802; /* even, but its rows are not a multiple of the 4 bytes GL reads by */
+  CHECK(!aura::film_valid(film));
+  film.width = 804;
+  CHECK(aura::film_valid(film));
+  film = kPlain;
   film.card_width = 801; /* wider than the picture */
   CHECK(!aura::film_valid(film));
   film = kPacked;
