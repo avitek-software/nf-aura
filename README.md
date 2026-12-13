@@ -1,194 +1,187 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
-    <img src="docs/assets/logo-light.svg" alt="NBTFoundry" height="44">
-  </picture>
+  <img src="release/icon.png" alt="" width="96" height="96">
 </p>
 
-<h1 align="center">Aura for NBT Manager</h1>
+<h1 align="center">Aura</h1>
+
+<p align="center">Calm animated scenes for the iDrive screen of a BMW with NBT Evo.</p>
 
 > **Warning: installing or modifying this software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided AS IS; use at your own risk, subject to applicable law.** [Read the risk and liability disclaimer](DISCLAIMER.md).
 
-Calm animated scenes for the iDrive screen, made for relaxing and for the
-passengers, on the [NBT App SDK](https://github.com/NBTFoundry/sdk), installed
-and launched through [NBT Manager](https://github.com/NBTFoundry/manager).
+Aura fills the central screen with something slow and quiet to look at: for
+the passengers, for a pause in a car park, for an evening. It is an
+application for [NBT Manager](https://github.com/NBTFoundry/manager), built on
+the [NBT App SDK](https://github.com/NBTFoundry/sdk).
 
-It opens on a welcome, then a gallery of scenes: the chosen one stands large
-in the middle, moving, and turning the knob slides the row under it, either
-way round: after the last scene comes the first. The first scene is
-**Spectrum**, bars that move like a spectrum analyser's. **Fireplace** plays
-a photographic loop of a real hearth with optional wood crackle. Its flames
-move independently of the microphone and the sound toggle. **Waterfall**
-fills the screen with a photographic loop of a mountain waterfall and its
-rainbow, and the optional rush of falling water; each of the two scenes remembers its own sound toggle
-while the app runs.
+<p align="center">
+  <img src="docs/screenshots/gallery.jpg" alt="The gallery of scenes: Fireplace chosen in the middle, Spectrum and Waterfall smaller at either side" width="720">
+</p>
 
-Spectrum follows a generated, music-like signal for now: the SDK gives the
-car's microphone to native programs only, and Aura is a module. The scene's
-panel already has the microphone's place; when the SDK supports it, a push
-there will switch between the microphone and the generated signal.
+## Scenes
 
-In Spectrum, open **Colour** for the colour strip below the bars. Push **Manual**,
-turn to preview the hue on the bars and their reflections, then push to keep
-it or press BACK to cancel. **Default blue** restores the original palette.
-The card uses the same colour. The choice is saved as soon as it is confirmed
-when the app has a private data directory; it does not recolour the backdrop or
-Fireplace.
+| Scene | What it shows | Sound |
+| --- | --- | --- |
+| **Spectrum** | Bars that move like a spectrum analyser's, with their reflections; the colour is yours to choose | none |
+| **Fireplace** | A photographic loop of a real hearth | wood crackle, on by default |
+| **Waterfall** | A photographic loop of a mountain waterfall and its rainbow; only the water moves | the rush of a stream, on by default |
 
-Automatic cabin-colour matching is not enabled. The iDrive CDS catalogue
-lists `comfort.ambientColour`, but does not document how its hue and layer
-values map to the active cabin lighting on the G30. Aura does not request
-access to car data for an unverified colour.
+<p align="center">
+  <img src="docs/screenshots/spectrum.jpg" alt="Spectrum: blue bars over their reflections" width="32%">
+  <img src="docs/screenshots/fireplace.jpg" alt="Fireplace: flames over the logs" width="32%">
+  <img src="docs/screenshots/waterfall.jpg" alt="Waterfall: water falling over red rock under a rainbow" width="32%">
+</p>
+
+The scenes open from a gallery: the chosen one stands large in the middle,
+moving, and turning the controller slides the row under it, either way round.
+
+**Do not interact with Aura while driving.** It keeps running while the car
+moves, for the passengers.
+
+## Install
+
+From the NBT Manager app on your phone: **Apps**, then **Aura**, then approve
+the install on the car's screen. The package is built from this repository's
+source and signed by NBTFoundry.
+
+Requirements: a BMW with **NBT Evo** (iDrive 6) and **NBT Manager**
+installed. Aura was tested on NBT Manager 0.37.1, on a G30 with
+`NBTevo_Y21432J`.
+
+If you installed a build signed with your own developer key, uninstall it
+before installing from the catalogue: NBT Manager takes an update only from
+the key that signed the first install. Uninstalling also clears Aura's saved
+colour.
 
 ## Controls
 
 | | iDrive controller | Desktop build |
 | --- | --- | --- |
 | Choose a scene | turn, or tilt | arrows |
-| Open the scene | push | Return |
-| In a scene: choose back, the scene's control, or Spectrum's colour menu | turn | arrows |
-| In a scene: show the panel, then do what is chosen | push | Return |
-| Cancel a colour edit, close the strip, or return from the scene to the list | BACK | Backspace |
-| Quit | BACK, held | Escape |
+| Open the chosen scene | push | Return |
+| In a scene: show its bar | turn or push | arrows or Return |
+| In the bar: choose back, the scene's sound or microphone, or Spectrum's colour | turn | arrows |
+| In the bar: do what is chosen | push | Return |
+| Go back: from the colour strip, or from a scene to the gallery | BACK | Backspace |
+| Quit Aura | hold BACK | Escape |
 
-Settings (NBT Manager, OPTION on Aura): **Frame rate** 30 or 60 a second,
-**Show FPS**, **Debug log**. The UI accent follows the car's make.
+The bar over a scene hides after four seconds without input.
 
-**Supported head units:** BMW NBT Evo (iDrive 6).
+### Sound
 
-Not affiliated with or endorsed by BMW AG. BMW, iDrive and NBT are trademarks
-of BMW AG.
+Fireplace's crackle and Waterfall's rush are on when the scene opens. While
+one is heard, Aura holds the car's audio, so the radio or the music pauses;
+turning the sound off, or leaving the scene, gives the audio back. Each scene
+remembers its own choice until Aura closes.
+
+### Spectrum's colour
+
+Open **Colour** in Spectrum's bar for the strip below the bars. Push
+**Manual**, turn to see the colour on the bars, then push to keep it or press
+BACK to cancel. **Default blue** brings back the original. The choice is
+saved on the car and used again the next time.
+
+### Microphone
+
+Spectrum follows a generated, music-like signal. The SDK gives the car's
+microphone only to native programs for now, and Aura runs inside NBT
+Manager's runner, so its bar shows **Mic unavailable**. When the SDK offers
+the microphone to applications like this one, the same place will switch
+between the microphone and the generated signal.
+
+### Settings
+
+In NBT Manager, OPTION on Aura: **Frame rate** (30 or 60 a second), **Show
+FPS** and **Debug log**.
+
+## Build from source
+
+LVGL is a submodule: clone with `--recursive`, or run
+`git submodule update --init` after cloning. The build needs the NBT App SDK
+next to this repository (`../sdk` at the commit in `release/sdk.ref`, or
+`NBT_SDK_DIR`), gcc, Python 3, and the X11, EGL and GLESv2 development files;
+Xvfb for the tests.
+
+```sh
+make -j"$(nproc)" host test test-asan check-static-init   # desktop build and tests
+./build/nbt-aura-host                                    # an X11 window; Escape closes it
+```
+
+The tests start the desktop build as NBT Manager does: a health check without
+a window, then launches under Xvfb driven through the controller's socket. The
+package test needs NBT Manager's checkout (`../manager`, or `NBT_MGR_DIR`)
+with `nbt-verify` built; it is skipped without.
+
+For the head unit, with the NBT toolchain (`make -C ../sdk toolchain` once):
+
+```sh
+make -j"$(nproc)" module                              # build/nbt-aura.so
+make vm-test                                          # in the SDK's VM
+```
+
+Aura is a `module`: NBT Manager's `nbt-runner` loads it. The `Makefile` can
+also build the `guest` and `native` forms; `FORM` there names the one a
+package carries.
+
+### Try a build on your own car
+
+Sign with a key of your own and add its public half to the car once:
+
+```sh
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out ~/.nbt/aura-key.pem  # keep it private
+openssl pkey -in ~/.nbt/aura-key.pem -pubout -out my-public.pem
+make APP_KEY=~/.nbt/aura-key.pem APP_VERSION=0.0.1 package    # build/aura-0.0.1.nbt
+```
+
+In the NBT Manager app: Car › Manage › Developer keys › Pick a key file, then
+confirm the same fingerprint on the car. Packages signed with that key then
+install from the phone: add the `.nbt` file on the app's Download page.
+Never commit a private key.
 
 ## Source layout
 
 | Folder | Holds | May use |
 | --- | --- | --- |
-| `src/core/` | what the app decides: the signal, the way through the screens, where the gallery's cards stand, quality, themes | the C and C++ libraries only |
-| `src/scenes/<scene>/` | a scene: its logic, and its drawing in files named `*_gl` | `core/`; OpenGL ES 2 and the SDK in `*_gl` files only |
+| `src/core/` | what the app decides: the signal, the way through the screens, where the gallery's cards stand, films, quality, themes | the C and C++ libraries only |
 | `src/look/` | pictures computed once into pixels: the backdrop's light, the hue rail | `core/`, the C and C++ libraries |
-| `src/gl/` | OpenGL ES 2 shared by the screens: shaders, a textured quad, a photographic film, a gallery card's frame, the backdrop, LVGL's display | `look/`, the SDK, LVGL |
+| `src/scenes/<scene>/` | a scene: its logic, and its drawing in files named `*_gl` | `core/`; OpenGL ES 2 and the SDK in `*_gl` files only |
+| `src/gl/` | OpenGL ES 2 shared by the screens: shaders, a textured quad, a photographic film, a gallery card's frame, the backdrop, LVGL's display | `core/`, `look/`, the SDK, LVGL |
 | `src/ui/` | the panels, in LVGL widgets | `core/`, `look/`, LVGL, the SDK |
-| `src/platform/` | the outside world behind small functions: frame timing, the controller, the scenes' audio output, the saved colour | `core/`, the SDK |
+| `src/platform/` | the outside world behind small functions: frame timing, the controller, the scenes' sound, the saved colour | `core/`, the SDK |
 | `src/main.cpp` | the loop that puts them together | everything |
 
-`tests/unit/` mirrors `src/`: `src/core/navigator.cpp` is tested by
-`tests/unit/core/navigator_test.cpp`. Everything that needs no window is
-there and runs under ASan and UBSan with `make unit-test`;
-`tests/test_aura.py` starts the built app as NBT Manager does.
-
-## Build
-
-LVGL is a submodule: `git submodule update --init` after cloning.
-
+`tests/unit/` mirrors `src/`: `src/core/gallery.cpp` is tested by
+`tests/unit/core/gallery_test.cpp`. Everything that needs no window runs there
+under ASan and UBSan (`make unit-test`); `tests/test_aura.py` starts the built
+app. The look is described in [docs/DESIGN.md](docs/DESIGN.md); the pictures
+and sounds, and how to make them again, in [assets/README.txt](assets/README.txt).
 Coding agents: [AGENTS.md](AGENTS.md).
-
-Needs the NBT App SDK next to this repository (`../sdk`, or `NBT_SDK_DIR`),
-gcc, Python 3, and the X11, EGL and GLESv2 development files; Xvfb for the
-tests.
-
-```sh
-make -j"$(nproc)" host test test-asan check-static-init   # host binary and tests
-./build/nbt-aura-host                                    # on the desktop (X11); Escape closes it
-```
-
-The tests start the desktop build as NBT Manager does: a health check without
-a window, then a launch under Xvfb. The package test needs NBT Manager's
-checkout (`../manager`, or `NBT_MGR_DIR`) with `nbt-verify` built
-(`make -C ../manager host`); it is skipped without.
-
-Head unit, with the NBT toolchain (`make -C ../sdk toolchain` once):
-
-```sh
-make -j"$(nproc)" module                              # build/nbt-aura.so
-make vm-test                                          # in the SDK's VM
-make APP_KEY=/path/to/apps-signing-key.pem package    # build/aura-<version>.nbt
-```
-
-`release/package.args` describes the package: the id, the capabilities and
-the settings. `release/sdk.ref` is the SDK commit CI and releases build
-against. `make notice` writes `legal/NOTICE.txt`; `make test` fails when it
-lags.
-
-## Your own key
-
-Without NBTFoundry's apps key, sign with a key of your own and add it to your
-car once (an NBT Manager with developer keys):
-
-```sh
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out ~/.nbt/aura-key.pem  # keep it private
-openssl pkey -in ~/.nbt/aura-key.pem -pubout -out release/developer-public.pem
-make APP_KEY=~/.nbt/aura-key.pem package
-```
-
-- **On the car:** copy `release/developer-public.pem` to the phone; in the
-  NBT Manager app, Car › Manage › Developer keys › Pick a key file, then
-  confirm the same fingerprint on the car. Packages signed with that key then
-  install from the phone.
-- **Releases from CI:** the private key, base64, as `APPS_SIGNING_KEY` in the
-  `release` environment, and `public-key: release/developer-public.pem` under
-  `with:` in `.github/workflows/release.yml`.
-
-## The form
-
-An application reaches the head unit in one of three forms. `FORM` in the
-`Makefile` names it; `vm-test` and `package` follow it.
-
-| `FORM` | For | Builds | Package |
-| --- | --- | --- | --- |
-| `module` (the default) | code that is not GPL or LGPL: NBT Manager's `nbt-runner` loads it into its own process | `make module`, `build/nbt-aura.so` | bridge 1.7, `runner` |
-| `guest` | GPL or LGPL code, even one file: `nbt-runner` starts it as its child process | `make guest`, `build/nbt-aura.guest` | bridge 1.7, `runner` |
-| `native` | a program that needs the car's own libraries, other processes or sockets, without the runner: NBT Manager starts it itself | `make native native-check`, `build/nbt-aura-native` | bridge 1.5, no `runner` |
-
-For another form than `module`: set `FORM` in the `Makefile` and the last two
-lines of `.github/workflows/release.yml`; for `native`, also move
-`release/native.args`'s lines into `release/package.args`. `APP_LICENSE` in
-the `Makefile` names the licence of every linked object: the link refuses GPL
-or LGPL code in a module.
 
 ## Releases
 
-`.github/workflows/ci.yml` runs the host tests, the same under ASan/UBSan and
-the head-unit builds on every push and pull request. A `vX.Y.Z` tag runs
-`.github/workflows/release.yml`: NBT Manager's application release workflow
-builds the payload, signs it with the apps key after a maintainer approves
-the run (the `release` environment, secret `APPS_SIGNING_KEY`) and publishes
-`aura-X.Y.Z.nbt`, sequence `X*1000000 + Y*1000 + Z`. Before the tag, write
-`release/notes/X.Y.Z.md`: what the release changes for a car owner (headings
-`### New`, `### Improved`, `### Fixed`, `### Changed`, `### Good to know`). The
-build fails without it, and it tops the release's page.
+Aura is published through
+[NBTFoundry's community applications](https://github.com/NBTFoundry/community-apps):
+a version there pins a commit of this repository, NBTFoundry builds it from
+that source and signs it. Each version's notes for car owners are in
+[release/notes/](release/notes/). `release/package.args` describes the
+package: its id, capabilities, settings, icon and name.
 
-## License
+## Licence
 
-Copyright (c) 2026 Fabien Poussin. Original code, tests, build scripts and
-documentation are licensed under **MPL-2.0**; see [LICENSE](LICENSE).
+Aura's code, tests, build scripts, documentation, icon and the Waterfall
+recording are licensed under **[MPL-2.0](LICENSE)**. The build scripts, tests
+and documentation started from NBTFoundry's application template.
 
-Original NBTFoundry logos and artwork are MPL-2.0; copyright permission for
-artwork does not grant trademark rights or imply endorsement by BMW AG.
+| Part | Licence |
+| --- | --- |
+| [LVGL](https://lvgl.io) and its Montserrat fonts | MIT; SIL Open Font License 1.1 |
+| [Fireplace footage](legal/fireplace.txt), adapted from *Kaminfeuer* by Larvis | CC BY-SA 4.0 |
+| Fireplace crackle, from Joseph Sardin's *Fireplace 5*, BigSoundBank.com | CC0 1.0 |
+| [Waterfall footage](legal/waterfall.txt), the author's own recording | MPL-2.0 |
+| Waterfall rush, from Joseph Sardin's *Mountain Stream #7*, BigSoundBank.com | CC0 1.0 |
 
-See [legal/README.md](legal/README.md) for third-party license notices.
-The [Fireplace footage](legal/fireplace.txt) is adapted from *Kaminfeuer*
-by Larvis and remains licensed under CC BY-SA 4.0. The crackle is an excerpt of
-Joseph Sardin's *Fireplace 5* from BigSoundBank.com, dedicated to the public
-domain (CC0 1.0). The [Waterfall footage](legal/waterfall.txt) is the author's own recording.
-Its rush is an excerpt of Joseph Sardin's *Mountain Stream #7* from
-BigSoundBank.com, dedicated to the public domain (CC0 1.0).
+Every notice that ships with the package is in [legal/NOTICE.txt](legal/NOTICE.txt);
+[legal/README.md](legal/README.md) lists them.
 
-### Application artwork
-
-Keep the app's artwork and its license in its own repository, for example
-`release/icon.svg`, `release/icon.png`, and `release/ICON-LICENSE.md`. Export a
-non-interlaced 256 x 256, 8-bit RGBA PNG, at most 128 KiB. Add these arguments to
-the package description (with a Manager packaging workflow that supports icons):
-
-```text
---icon
-release/icon.png
---name
-My app
-```
-
-The signed `.nbt` stores these as `nbt/icon.png` and `nbt/name.txt`. They follow
-normal asset installation, updates and rollback. Old packages without artwork
-still install and show a letter fallback. The website catalog references the
-repository path with `iconSource`; it copies the release tag's PNG directly.
+Not affiliated with or endorsed by BMW AG or NBTFoundry. BMW, iDrive and NBT
+are trademarks of BMW AG.
