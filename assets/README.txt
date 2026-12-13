@@ -4,7 +4,7 @@ Source recording: FIREBurn_Fireplace 5 (ID 2857) by Joseph Sardin, BigSoundBank.
 CC0 1.0 (public domain dedication); see legal/fireplace.txt.
 Processed for Aura: mono S16LE, 22050 Hz, 8 s seamless loop with crossfade
 (fireplace_crackle.s16le, 176399 samples). fireplace_crackle.S embeds it in the
-application with .incbin; platform/crackle.cpp plays it at the output's rate.
+application with .incbin; platform/scene_sound.cpp plays it at the output's rate.
 
 Fireplace picture loop
 ======================
@@ -24,8 +24,8 @@ they are all up. Playback uses 24 distinct exposures/s, interpolated at the
 default 30 draws/s. One opaque draw call, four samples per fragment at full
 quality, two for the card and lower quality; no video decoder, FBO or uploads
 during playback.
-The card shares the frames, but uses the central 480 columns and feathers
-the fire onto the card colour instead of drawing a black plate.
+The gallery's card shares the frames: it shows the middle of the picture,
+cut to the card's shape, with rounded corners.
 
 Waterfall picture loop
 ======================

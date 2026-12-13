@@ -193,7 +193,7 @@ FORM ?= module
 # With the runner: the same objects link as a module or as a guest.
 MOD_APP := $(BUILD_DIR)/nbt-$(APP).so
 GUEST_APP := $(BUILD_DIR)/nbt-$(APP).guest
-# The app, LVGL, its fonts, the adapted photographic strips and the sound
+# The app, LVGL, its fonts, the adapted fireplace strip and the sound
 # recordings (dedicated to the public domain).
 APP_LICENSE := MPL-2.0 AND MIT AND OFL-1.1 AND CC-BY-SA-4.0 AND CC0-1.0
 MOD_COMPILE = $(NBT_MOD_CXX) $(NBT_MOD_CXXFLAGS) -O2 -std=c++11 -Wall -Wextra -Werror -Wdouble-promotion \

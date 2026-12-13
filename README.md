@@ -45,8 +45,8 @@ the install on the car's screen. The package is built from this repository's
 source and signed by NBTFoundry.
 
 Requirements: a BMW with **NBT Evo** (iDrive 6) and **NBT Manager**
-installed. Aura was tested on NBT Manager 0.37.1, on a G30 with
-`NBTevo_Y21432J`.
+installed. Aura's first versions run on a G30 with `NBTevo_Y21432J` and NBT
+Manager 0.37.1.
 
 If you installed a build signed with your own developer key, uninstall it
 before installing from the catalogue: NBT Manager takes an update only from

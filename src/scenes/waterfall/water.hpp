@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /* The waterfall's film: an 800x300 panorama stored as it is shown, 36
  * exposures at 30 a second (all the recording gives), so at the default
- * frame rate every draw is one whole exposure. A card shows its middle. */
+ * frame rate a draw never skips an exposure. A card shows its middle. */
 #ifndef AURA_SCENES_WATERFALL_WATER_HPP
 #define AURA_SCENES_WATERFALL_WATER_HPP
 
