@@ -36,14 +36,10 @@ const char* const kSmooth = FILM_INPUT
  * pixel wide, is the alpha. (A uniform shared with the vertex shader would
  * have to match its precision, so the fragment's own have other names.) A card is up to 512 pixels
  * wide, where mediump would place its edge to half a pixel: highp where the GPU has it. */
-const char* const kSingle =
-    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define AT highp\n#else\n#define AT "
-    "mediump\n#endif\n" FILM_INPUT
+const char* const kSingle = AURA_GLSL_PRECISE FILM_INPUT
     "varying AT vec2 at; uniform AT vec2 half_size; uniform float rounded,radius,opacity;"
     "void main(){float y=texture2D(y0,st).r;"
-    "vec2 c=texture2D(uv0,st).ra;" FILM_OUTPUT
-    "AT vec2 q=abs(at)-half_size+radius;"
-    "AT float d=length(max(q,0.))+min(max(q.x,q.y),0.)-radius;"
+    "vec2 c=texture2D(uv0,st).ra;" FILM_OUTPUT AURA_GLSL_ROUNDED_EDGE
     "gl_FragColor.a=mix(1.,opacity*(1.-smoothstep(-.75,.75,d)),rounded);}";
 #undef FILM_INPUT
 #undef FILM_OUTPUT

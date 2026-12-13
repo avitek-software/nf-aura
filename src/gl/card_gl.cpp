@@ -3,6 +3,7 @@
 
 #include <GLES2/gl2.h>
 
+#include "core/colour.hpp"
 #include "gl/shader.hpp"
 #include "nbt/app/log.hpp"
 
@@ -27,13 +28,10 @@ const char* const kVertex =
  * framed, chosen, opacity). The colour written is multiplied by its alpha.
  * A card is up to 512 pixels wide, where mediump would place its edge to
  * half a pixel: highp where the GPU has it. */
-const char* const kFragment =
-    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n#define AT highp\n#else\n#define AT mediump\n#endif\n"
+const char* const kFragment = AURA_GLSL_PRECISE
     "precision mediump float; varying AT vec2 at; uniform AT vec2 half_size;"
     "uniform vec4 look, fill; uniform vec3 accent; uniform float radius, reach;\n"
-    "void main(){"
-    "AT vec2 q=abs(at)-half_size+radius;"
-    "AT float d=length(max(q,0.))+min(max(q.x,q.y),0.)-radius;"
+    "void main(){" AURA_GLSL_ROUNDED_EDGE
     "float inside=1.-smoothstep(-.75,.75,d);"
     /* The shade under the name: the lower half, darkest at the foot. */
     "float up=clamp(.5+at.y/(2.*half_size.y),0.,1.);"
@@ -51,9 +49,8 @@ const char* const kFragment =
     "gl_FragColor=vec4(rgb,a)*look.w;}";
 
 void set_rgb(GLint location, uint32_t colour, float alpha, bool with_alpha) {
-  const float r = static_cast<float>((colour >> 16) & 0xff) / 255.0f;
-  const float g = static_cast<float>((colour >> 8) & 0xff) / 255.0f;
-  const float b = static_cast<float>(colour & 0xff) / 255.0f;
+  const Rgb c = rgb(colour);
+  const float r = c.r / 255.0f, g = c.g / 255.0f, b = c.b / 255.0f;
   if (with_alpha) {
     glUniform4f(location, r, g, b, alpha);
   } else {
