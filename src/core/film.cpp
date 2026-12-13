@@ -69,11 +69,9 @@ void film_mesh(const FilmFormat& film, float* corners) {
    * stretched, with the picture's own edges in place. */
   const float edge = static_cast<float>(film.margin) / static_cast<float>(film.width);
   const float u = static_cast<float>(film.packed_margin) / stored;
-  const float card_u =
-      static_cast<float>((film.width - film.card_width) / 2 - film.margin + film.packed_margin) /
-      stored;
+  /* A card's corners carry no column: film_crop gives it for the card's shape. */
   const float xs[] = {0, edge, 1 - edge, 1, 0, 1};
-  const float us[] = {0, u, 1 - u, 1, card_u, 1 - card_u};
+  const float us[] = {0, u, 1 - u, 1, 0, 0};
   for (int column = 0; column < 6; ++column) {
     for (int row = 0; row < 2; ++row) {
       float* corner = corners + (column * 2 + row) * 3;
@@ -84,15 +82,15 @@ void film_mesh(const FilmFormat& film, float* corners) {
   }
 }
 
-FilmClock::FilmClock(const FilmFormat& film) : fps_(film.fps), frames_(film.frames), phase_ms_(0) {}
+FilmClock::FilmClock(const FilmFormat& film)
+    : fps_(film.fps), frames_(film.frames), loop_ms_(film_loop_ms(film)), phase_ms_(0) {}
 
 void FilmClock::step(uint32_t dt_ms) {
-  const uint32_t loop_ms = static_cast<uint32_t>(1000 * frames_ / fps_);
-  phase_ms_ = (phase_ms_ + capped_step(dt_ms)) % loop_ms;
+  phase_ms_ = (phase_ms_ + capped_step(dt_ms)) % loop_ms_;
 }
 
 float FilmClock::phase() const {
-  return static_cast<float>(phase_ms_) / static_cast<float>(1000 * frames_ / fps_);
+  return static_cast<float>(phase_ms_) / static_cast<float>(loop_ms_);
 }
 
 FilmFrame FilmClock::frame() const {
@@ -103,19 +101,17 @@ FilmFrame FilmClock::frame() const {
   return pair;
 }
 
-FilmPreview::FilmPreview(const FilmFormat& film) : clock_(film), moving_(false) {}
+bool CardMotion::changed(bool moving) {
+  const bool was = moving_;
+  moving_ = moving;
+  return moving || was; /* moving, or the one last picture at rest */
+}
+
+FilmPreview::FilmPreview(const FilmFormat& film) : clock_(film), motion_() {}
 
 bool FilmPreview::step(uint32_t dt_ms, bool moving) {
-  if (moving) {
-    clock_.step(dt_ms);
-    moving_ = true;
-    return true;
-  }
-  if (moving_) {
-    moving_ = false;
-    return true; /* one last picture at rest */
-  }
-  return false;
+  if (moving) clock_.step(dt_ms);
+  return motion_.changed(moving);
 }
 
 }  // namespace aura

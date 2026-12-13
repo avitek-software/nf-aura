@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include "core/film.hpp"
 #include "scenes/fireplace/fire.hpp"
 
 namespace aura {
@@ -19,7 +20,7 @@ class FireplacePreview {
 
  private:
   Fire fire_;
-  bool moving_;
+  CardMotion motion_;
 };
 
 }  // namespace aura

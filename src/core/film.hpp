@@ -50,9 +50,9 @@ FilmBox fit_film(const FilmFormat& film, int width, int height, float x0, float 
 void film_crop(const FilmFormat& film, float aspect, float* crop);
 
 /* The picture as a triangle strip of 8 corners (the two packed sides and the
- * middle between them), then a card's 4 (its columns come from film_crop).
- * Each corner is its place in the box (x, y from 0 to 1, y down) and the
- * stored column there (0 to 1). */
+ * middle between them), each its place in the box (x, y from 0 to 1, y down)
+ * and the stored column there (0 to 1); then a card's 4, its place only (0
+ * for the column: film_crop gives a card's columns). */
 void film_mesh(const FilmFormat& film, float* corners);
 
 struct FilmFrame {
@@ -72,7 +72,20 @@ class FilmClock {
 
  private:
   int fps_, frames_;
+  uint32_t loop_ms_; /* film_loop_ms */
   uint32_t phase_ms_;
+};
+
+/* How a scene's card moves: while chosen it plays, and every step is a new
+ * picture; when it stops being chosen, one more picture at rest; then none. */
+class CardMotion {
+ public:
+  CardMotion() : moving_(false) {}
+  /* True when the card's picture changed and should be drawn. */
+  bool changed(bool moving);
+
+ private:
+  bool moving_;
 };
 
 /* A film on its card: still while the card is not chosen, playing while it is. */
@@ -85,7 +98,7 @@ class FilmPreview {
 
  private:
   FilmClock clock_;
-  bool moving_;
+  CardMotion motion_;
 };
 
 }  // namespace aura

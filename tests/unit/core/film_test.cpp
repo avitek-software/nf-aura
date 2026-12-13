@@ -120,8 +120,9 @@ void packed_sides_are_stretched_and_the_middle_is_not() {
   CHECK(near(m[18], 1) && near(m[20], 1));
   /* The card: the middle 480 of 800 start 160 in, which is stored column
    * 160 - 96 + 8 = 72, and fill the card's box from side to side. */
-  CHECK(near(m[24], 0) && near(m[26], 72.0f / 624));
-  CHECK(near(m[33], 1) && near(m[34], 1) && near(m[35], 552.0f / 624));
+  /* The card: its four corners fill its box, and leave the column to film_crop. */
+  CHECK(near(m[24], 0) && near(m[25], 0) && near(m[26], 0));
+  CHECK(near(m[33], 1) && near(m[34], 1) && near(m[35], 0));
 }
 
 void a_film_stored_as_shown_has_no_sides_to_stretch() {
@@ -131,7 +132,7 @@ void a_film_stored_as_shown_has_no_sides_to_stretch() {
   /* The side quads have no width; the middle one is the whole picture. */
   CHECK(near(m[6], 0) && near(m[8], 0));
   CHECK(near(m[12], 1) && near(m[14], 1));
-  CHECK(near(m[26], 0.2f) && near(m[32], 0.8f)); /* the card: columns 160 to 640 of 800 */
+  CHECK(near(m[30], 1) && near(m[31], 0)); /* the card's top right corner */
 }
 
 void playback_interpolates_forward_across_the_last_frame() {
@@ -164,6 +165,15 @@ void a_long_pause_does_not_jump_the_film() {
   CHECK(near(clock.phase(), 250.0f / 2400));
 }
 
+void a_card_draws_while_it_moves_and_once_more_when_it_stops() {
+  check::current = __func__;
+  aura::CardMotion motion;
+  CHECK(!motion.changed(false)); /* never chosen: nothing to draw */
+  CHECK(motion.changed(true) && motion.changed(true));
+  CHECK(motion.changed(false));  /* the one last picture at rest */
+  CHECK(!motion.changed(false)); /* then none */
+}
+
 void the_chosen_card_plays_and_the_rest_settles() {
   check::current = __func__;
   aura::FilmPreview preview(kPlain);
@@ -190,5 +200,6 @@ void run_core_film_tests() {
   playback_interpolates_forward_across_the_last_frame();
   at_the_films_own_rate_every_draw_is_one_whole_exposure();
   a_long_pause_does_not_jump_the_film();
+  a_card_draws_while_it_moves_and_once_more_when_it_stops();
   the_chosen_card_plays_and_the_rest_settles();
 }

@@ -13,7 +13,6 @@ namespace aura {
 /* The hearth: an 800x300 panorama whose 96 near-black columns at either side
  * are stored as 8, 72 exposures at 24 a second. A card shows its middle. */
 const FilmFormat kHearthFilm = {800, 300, 96, 8, 480, 24, 72};
-enum { kFireLoopMs = 3000 };
 
 class Fire {
  public:

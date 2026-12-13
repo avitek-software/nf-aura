@@ -4,6 +4,8 @@
 
 namespace {
 
+const uint32_t kLoopMs = 3000; /* the hearth: 72 exposures at 24 a second */
+
 void a_fixed_seed_breathes_the_same_way() {
   check::current = __func__;
   aura::Fire a(0x12345678u), b(0x12345678u);
@@ -20,14 +22,14 @@ void the_phase_wraps_inside_the_loop() {
   check::current = __func__;
   aura::Fire fire(1u);
   /* Time is capped per step: advance in pieces to near the end of the loop. */
-  for (uint32_t left = aura::kFireLoopMs - 40; left > 0;) {
+  for (uint32_t left = kLoopMs - 40; left > 0;) {
     const uint32_t chunk = left > 200 ? 200 : left;
     fire.step(chunk);
     left -= chunk;
   }
-  CHECK(near(fire.phase(), 1.0f - 40.0f / aura::kFireLoopMs));
+  CHECK(near(fire.phase(), 1.0f - 40.0f / kLoopMs));
   fire.step(80);
-  CHECK(near(fire.phase(), 40.0f / aura::kFireLoopMs));
+  CHECK(near(fire.phase(), 40.0f / kLoopMs));
 }
 
 void a_long_pause_does_not_jump_the_flame() {
@@ -36,14 +38,14 @@ void a_long_pause_does_not_jump_the_flame() {
   fire.step(33);
   const float phase = fire.phase();
   fire.step(0xffffffffu); /* capped to 250 ms */
-  CHECK(near(fire.phase(), phase + 250.0f / aura::kFireLoopMs));
+  CHECK(near(fire.phase(), phase + 250.0f / kLoopMs));
   CHECK(fire.intensity() > 0.7f && fire.intensity() <= 1.0f);
 }
 
 void the_hearth_film_is_one_this_code_plays() {
   check::current = __func__;
   CHECK(aura::film_valid(aura::kHearthFilm));
-  CHECK(aura::film_loop_ms(aura::kHearthFilm) == aura::kFireLoopMs);
+  CHECK(aura::film_loop_ms(aura::kHearthFilm) == kLoopMs); /* 72 at 24 a second */
 }
 
 void playback_interpolates_forward_across_the_last_frame() {

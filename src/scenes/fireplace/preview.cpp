@@ -3,19 +3,11 @@
 
 namespace aura {
 
-FireplacePreview::FireplacePreview() : fire_(0xC0FFEE01u), moving_(false) {}
+FireplacePreview::FireplacePreview() : fire_(0xC0FFEE01u), motion_() {}
 
 bool FireplacePreview::step(uint32_t dt_ms, bool moving) {
-  if (moving) {
-    fire_.step(dt_ms);
-    moving_ = true;
-    return true;
-  }
-  if (moving_) {
-    moving_ = false;
-    return true; /* one last picture at rest */
-  }
-  return false;
+  if (moving) fire_.step(dt_ms);
+  return motion_.changed(moving);
 }
 
 }  // namespace aura
