@@ -435,7 +435,10 @@ int main(int argc, char** argv) {
     if (nav.screen() != screen_before) log_screen(nav);
     const bool in_scene = nav.screen() == aura::Navigator::kScene;
     /* What is reported of a scene's frames is counted from its first one. */
-    if (in_scene && screen_before != aura::Navigator::kScene) timing.restart();
+    /* The list moves too (its chosen card plays): its frames are judged as
+     * a scene's are, each counted from its first one. */
+    const bool judged = in_scene || nav.screen() == aura::Navigator::kList;
+    if (judged && nav.screen() != screen_before) timing.restart();
     const bool on_list = nav.screen() == aura::Navigator::kList;
     if (in_scene && nav.selected() == aura::kSceneSpectrum) {
       source.step(dt, &levels);
@@ -514,7 +517,7 @@ int main(int argc, char** argv) {
        * for the panels (the counter's own label, say) is not movement. */
       if (frame_owed) ++fps_frames;
       frame_owed = false;
-      if (in_scene) {
+      if (judged) {
         timing.frame(drawing, drawn, shown);
         if (quality.frame(static_cast<uint32_t>((shown - drawing) / 1000u))) {
           nbt::app::log_info("frames run late: quality %d of %d", static_cast<int>(quality.level()),
