@@ -119,11 +119,15 @@ void log_colour(const aura::SpectrumColour& colour) {
   nbt::app::log_info("spectrum colour: %s #%06x", mode, static_cast<unsigned>(colour.active_rgb()));
 }
 
-/* The sound of a scene that has one, else kNone. */
+/* Each scene's own sound, in SceneId order; kNone for a scene without one
+ * (SceneInfo::has_sound says the same; tests/test_aura.py hears both). */
+const aura::SceneSound::Id kSceneSounds[] = {aura::SceneSound::kNone, aura::SceneSound::kCrackle,
+                                             aura::SceneSound::kRush};
+static_assert(sizeof(kSceneSounds) / sizeof(kSceneSounds[0]) == aura::kSceneCount,
+              "a sound, or kNone, for every scene");
+
 aura::SceneSound::Id sound_of(int scene) {
-  return scene == aura::kSceneFireplace   ? aura::SceneSound::kCrackle
-         : scene == aura::kSceneWaterfall ? aura::SceneSound::kRush
-                                          : aura::SceneSound::kNone;
+  return scene >= 0 && scene < aura::kSceneCount ? kSceneSounds[scene] : aura::SceneSound::kNone;
 }
 
 aura::UiState panel_state(const aura::Navigator& nav, const aura::AudioSource& source,
@@ -264,8 +268,7 @@ void draw(const Stage& stage, const Picture& picture) {
   glViewport(0, 0, stage.width, stage.height);
   /* A film covers the window, or stands on black where it does not. */
   const bool film =
-      picture.screen == aura::Navigator::kScene &&
-      (picture.scene == aura::kSceneFireplace || picture.scene == aura::kSceneWaterfall);
+      picture.screen == aura::Navigator::kScene && aura::scene_info(picture.scene).is_picture;
   const bool reflections = picture.quality == aura::Quality::kFull;
   clear_to(film ? 0x030304u : stage.background);
   if (!film && picture.screen != aura::Navigator::kWelcome) stage.backdrop->draw();
