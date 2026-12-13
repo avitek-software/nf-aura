@@ -239,10 +239,8 @@ class UserLaunchTest(unittest.TestCase):
         knob = Knob(self.controller)
         knob.tap(PUSH)
         app.wait(r"screen: list", timeout=3)
-        knob.turn(2)
-        knob.tap(PUSH)  # its frames go up after Fireplace's: not yet
-        app.wait(r"Waterfall: not ready", timeout=3)
-        app.wait(r"waterfall: frames loaded", timeout=8)
+        app.wait(r"waterfall: frames loaded", timeout=8)  # a loading scene's refusal: navigator_test
+        knob.turn(-1)  # before the first scene, the last
         knob.tap(PUSH)
         app.wait(r"screen: scene Waterfall", timeout=3)
         app.wait(r"rush: would play, no audio output", timeout=3)  # on by default; no device in tests

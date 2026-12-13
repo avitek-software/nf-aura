@@ -379,6 +379,7 @@ void a_scene_still_loading_is_refused_until_it_is_loaded() {
   nav.turn(1);
   nav.push();
   CHECK(nav.screen() == aura::Navigator::kList && nav.take_refused());
+  CHECK(!nav.take_refused()); /* once per push */
   nav.set_loaded(aura::kSceneFireplace);
   nav.push();
   CHECK(nav.screen() == aura::Navigator::kScene && nav.selected() == aura::kSceneFireplace);

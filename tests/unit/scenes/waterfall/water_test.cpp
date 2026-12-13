@@ -24,7 +24,7 @@ void the_waterfall_fills_the_window_from_side_to_side() {
   CHECK(near(mesh[12], 1) && near(mesh[14], 1));
 }
 
-void at_thirty_frames_a_second_a_draw_is_one_exposure_and_the_loop_is_1200_ms() {
+void at_thirty_frames_a_second_a_draw_never_skips_an_exposure_and_the_loop_is_1200_ms() {
   check::current = __func__;
   aura::FilmClock clock(aura::kWaterfallFilm);
   for (int i = 0; i < 35; ++i) {
@@ -42,5 +42,5 @@ void at_thirty_frames_a_second_a_draw_is_one_exposure_and_the_loop_is_1200_ms() 
 void run_scenes_waterfall_water_tests() {
   the_waterfall_film_is_one_this_code_plays();
   the_waterfall_fills_the_window_from_side_to_side();
-  at_thirty_frames_a_second_a_draw_is_one_exposure_and_the_loop_is_1200_ms();
+  at_thirty_frames_a_second_a_draw_never_skips_an_exposure_and_the_loop_is_1200_ms();
 }
