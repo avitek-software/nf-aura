@@ -42,6 +42,18 @@ a 4 px line for the place a push acts on. The gallery's places are in
 `src/core/gallery.cpp`: the chosen card 512x304, its neighbours 320x208, a
 corner's radius a nineteenth of the card's height.
 
+## Icon
+
+`release/icon.svg`: a corona, light appearing round something dark, as an
+aura does. One ring, thicker at its lower left, about a disc of night, on a
+tile that runs from the accent's deep blue to night. It follows the icons NBT
+Manager's other apps have: a 64-unit square with a 10-unit corner, a two-stop
+diagonal ground and one plain light figure. The ring alone, in one colour, is
+`docs/assets/aura-mark.svg`.
+
+Measured (WCAG 2.x): white on the tile 7.1:1 at its lightest corner. The ring
+is 3.5 units at its thinnest, so it stays open at 16 pixels.
+
 ## Motion
 
 The row eases to the chosen card in about 0.3 s, quick off the mark and soft

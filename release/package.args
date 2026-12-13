@@ -24,11 +24,30 @@ show_fps|Show FPS|off|off,on
 debug_log|Debug log|off|off,on
 # What the phone app shows before an install.
 --property
-Licence|MPL-2.0; LVGL MIT; fonts OFL-1.1; fire CC BY-SA 4.0, CC0
+Licence|MPL-2.0; LVGL MIT; fonts OFL-1.1; fire CC BY-SA 4.0; sounds CC0
 --text
-Aura: calm animated scenes for the screen. Spectrum bars and a fireplace.
+Aura: calm animated scenes for the iDrive screen, for the passengers and for a pause.
+--text
+Spectrum: bars that move like a spectrum analyser's, in a colour you choose.
+--text
+Fireplace: a real hearth, filmed and looped, with the crackle of the wood.
+--text
+Waterfall: a mountain waterfall and its rainbow; only the water moves, with its rush.
+--text
+Turn the controller to slide the gallery of scenes; push to open the one in the middle.
+--text=
+--text
+Do not interact with it while driving.
+--text
+Fireplace and Waterfall play their sound by default; while it is heard, the car's audio pauses.
 --text
 Fireplace visuals adapted from Kaminfeuer by Larvis (CC BY-SA 4.0).
 --text=
 --text
 Source, licences and notices: https://github.com/avitek-software/nf-aura
+
+# The app's own artwork and name in NBT Manager's grid and on the phone.
+--icon
+release/icon.png
+--name
+Aura
