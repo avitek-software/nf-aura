@@ -277,10 +277,16 @@ void draw_card(const Stage& stage, const Picture& picture, const aura::CardSlot&
 }
 
 #if AURA_CPU_FRAMES
-/* The same on the CPU's canvas; a film leaves the card's ground. */
+/* The same on the CPU's canvas. */
 void paint_card(const Stage& stage, const Picture& picture, const aura::CardSlot& slot) {
   const aura::Canvas& canvas = stage.cpu->canvas();
-  aura::card_ground(canvas, slot.place, aura::kCardGround);
+  if (slot.card == aura::kSceneFireplace && stage.fireplace->painted()) {
+    stage.fireplace->paint_card(canvas, slot.place, picture.fire_preview->fire());
+  } else if (slot.card == aura::kSceneWaterfall && stage.waterfall->painted()) {
+    stage.waterfall->paint_card(canvas, slot.place, picture.water_preview->frame());
+  } else {
+    aura::card_ground(canvas, slot.place, aura::kCardGround);
+  }
   if (has_bars(slot)) {
     stage.spectrum->paint_row(canvas, picture.spectrum_preview->heights(),
                               picture.spectrum_preview->peaks(),
@@ -317,7 +323,7 @@ void draw(const Stage& stage, const Picture& picture) {
   const bool film =
       picture.screen == aura::Navigator::kScene && aura::scene_info(picture.scene).is_picture;
   const bool reflections = picture.quality == aura::Quality::kFull;
-  clear_to(film ? 0x030304u : stage.background);
+  clear_to(film ? aura::kFilmSurround : stage.background);
   if (!film && picture.screen != aura::Navigator::kWelcome) stage.backdrop->draw();
   if (picture.screen == aura::Navigator::kScene) {
     if (picture.scene == aura::kSceneSpectrum) {
@@ -334,16 +340,20 @@ void draw(const Stage& stage, const Picture& picture) {
 }
 
 #if AURA_CPU_FRAMES
-/* The same frame on the CPU's canvas. The films are not drawn there: they
- * are withdrawn, and only Spectrum opens. */
+/* The same frame on the CPU's canvas. A film paints the whole of it. */
 void paint(const Stage& stage, const Picture& picture) {
   const aura::Canvas& canvas = stage.cpu->canvas();
-  if (picture.screen == aura::Navigator::kWelcome) {
+  const bool in_scene = picture.screen == aura::Navigator::kScene;
+  if (in_scene && picture.scene == aura::kSceneFireplace) {
+    stage.fireplace->paint(canvas, *picture.fire, picture.quality);
+  } else if (in_scene && picture.scene == aura::kSceneWaterfall) {
+    stage.waterfall->paint(canvas, picture.water->frame(), picture.quality);
+  } else if (picture.screen == aura::Navigator::kWelcome) {
     aura::clear(canvas, stage.background);
   } else {
     stage.cpu->lay_ground();
   }
-  if (picture.screen == aura::Navigator::kScene && picture.scene == aura::kSceneSpectrum) {
+  if (in_scene && picture.scene == aura::kSceneSpectrum) {
     stage.spectrum->paint(canvas, *picture.bars, picture.quality == aura::Quality::kFull,
                           picture.spectrum_colour);
   } else if (picture.screen == aura::Navigator::kList) {
@@ -474,8 +484,13 @@ int main(int argc, char** argv) {
   aura::Navigator nav;
   aura::FilmLoad fire_load = {&fireplace.film(), aura::kSceneFireplace, "fireplace", false};
   aura::FilmLoad water_load = {&waterfall.film(), aura::kSceneWaterfall, "waterfall", false};
-  aura::begin_load(&fire_load, gl && fireplace.init(width, height), user, &nav);
-  aura::begin_load(&water_load, gl && waterfall.init(width, height), user, &nav);
+  /* The CPU reads the films where they lie: only textures are waited for. */
+  if (!cpu || !fireplace.init_cpu(width)) {
+    aura::begin_load(&fire_load, gl && fireplace.init(width, height), user, &nav);
+  }
+  if (!cpu || !waterfall.init_cpu(width)) {
+    aura::begin_load(&water_load, gl && waterfall.init(width, height), user, &nav);
+  }
   aura::ColourPreference preference;
   if (user) preference.load(lifecycle.data_dir(), &nav.colours());
   /* A different evening each start; the logic itself is fixed by its seed. */

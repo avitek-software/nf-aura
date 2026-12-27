@@ -430,7 +430,7 @@ class UserLaunchTest(unittest.TestCase):
             self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     @unittest.skipUnless(sdk_has_cpu_frames(), "this SDK shows no window without OpenGL")
-    def test_without_opengl_the_cpu_draws_the_gallery_and_spectrum(self):
+    def test_without_opengl_the_cpu_draws_the_gallery_and_every_scene(self):
         """The original NBT, whose GPU compiles no shader: the SDK's desktop
         stand-in has no GL context, and logs a sum of each frame's pixels."""
         def moving_frames():
@@ -439,21 +439,18 @@ class UserLaunchTest(unittest.TestCase):
 
         app = self.start(extra={"NBT_VIDEO_CPU": "1", "NBT_VIDEO_CPU_LOG": "1"})
         self.assertTrue(any("gl: none, the CPU draws" in line for line in app.seen), app.seen)
-        for film in ("fireplace", "waterfall"):  # not drawn by the CPU
-            self.assertTrue(any(f"{film}: withdrawn" in line for line in app.seen), app.seen)
         knob = Knob(self.controller)
         knob.turn(1)
         app.wait(r"screen: list", timeout=3)
-        self.assertGreater(len(moving_frames()), 4)  # the chosen card plays
-        knob.turn(1)
-        knob.tap(PUSH)
-        app.wait(r"Fireplace: withdrawn", timeout=3)  # refused, and still on the list
-        knob.turn(-1)
-        knob.tap(PUSH)
-        app.wait(r"screen: scene Spectrum", timeout=3)
-        self.assertGreater(len(moving_frames()), 4)
-        knob.tap(BACK)
-        app.wait(r"screen: list", timeout=3)
+        for scene in ("Spectrum", "Fireplace", "Waterfall"):
+            self.assertGreater(len(moving_frames()), 4, f"{scene}'s card")  # the chosen card plays
+            knob.tap(PUSH)
+            app.wait(rf"screen: scene {scene}", timeout=3)
+            self.assertGreater(len(moving_frames()), 4, scene)
+            knob.tap(BACK)
+            app.wait(r"screen: list", timeout=3)
+            knob.turn(1)
+        self.assertFalse(any("withdrawn" in line for line in app.seen), app.seen[-20:])
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_a_frame_rate_chosen_while_running_takes_effect(self):
