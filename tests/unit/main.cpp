@@ -21,6 +21,8 @@ void run_core_pcm_loop_tests();
 void run_core_quality_tests();
 void run_core_spectrum_colour_tests();
 void run_core_theme_tests();
+void run_look_canvas_tests();
+void run_look_cpu_frame_tests();
 void run_look_hue_rail_tests();
 void run_look_lamp_tests();
 void run_scenes_fireplace_fire_tests();
@@ -42,6 +44,8 @@ int main() {
   run_core_quality_tests();
   run_core_spectrum_colour_tests();
   run_core_theme_tests();
+  run_look_canvas_tests();
+  run_look_cpu_frame_tests();
   run_look_hue_rail_tests();
   run_look_lamp_tests();
   run_scenes_fireplace_fire_tests();
