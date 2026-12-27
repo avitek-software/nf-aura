@@ -27,6 +27,13 @@ struct Shade {
   uint8_t r, g, b, a;
 };
 
+/* A place in pixels as a column or row between 0 and `size`, whatever it is:
+ * 0 also for what is not a number. */
+int pixel_edge(float at, int size);
+/* The first pixel whose centre is at `edge` or after it, as pixel_edge: what
+ * a shape from one edge to another covers, as GL has it. */
+int first_centre(float edge, int size);
+
 /* All of it in `colour` (0xRRGGBB). */
 void clear(const Canvas& canvas, uint32_t colour);
 /* All of it from `rgba`, a picture `width` x `height` (R, G, B, A, the top

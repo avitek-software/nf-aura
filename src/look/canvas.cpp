@@ -15,14 +15,6 @@ uint8_t* row_of(const Canvas& canvas, int y) {
   return canvas.pixels + static_cast<size_t>(y) * static_cast<size_t>(canvas.width) * 4;
 }
 
-/* The first pixel whose centre is at `edge` or after it, between 0 and
- * `size`; `edge` in pixels, of any size. */
-int first_centre(float edge, int size) {
-  const float at = ceilf(edge - 0.5f);
-  if (!(at > 0.0f)) return 0;
-  return at >= static_cast<float>(size) ? size : static_cast<int>(at);
-}
-
 /* `over` on `under` by `alpha` of 255, to the nearest step. */
 inline uint8_t cover(int under, int over, int alpha) {
   const int sum = under * (255 - alpha) + over * alpha + 128;
@@ -40,6 +32,15 @@ float between(uint8_t low, uint8_t high, float t) {
 }
 
 }  // namespace
+
+int pixel_edge(float at, int size) {
+  if (!(at > 0.0f)) return 0;
+  return at >= static_cast<float>(size) ? size : static_cast<int>(at);
+}
+
+int first_centre(float edge, int size) {
+  return pixel_edge(ceilf(edge - 0.5f), size);
+}
 
 void clear(const Canvas& canvas, uint32_t colour) {
   const uint8_t pixel[4] = {static_cast<uint8_t>(colour), static_cast<uint8_t>(colour >> 8),

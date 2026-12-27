@@ -58,17 +58,6 @@ void mix_rows(const Mix& mix, int count, uint8_t* out) {
   }
 }
 
-/* A place in pixels as a column or row between 0 and `size`, whatever it is. */
-int pixel_edge(float at, int size) {
-  if (!(at > 0.0f)) return 0;
-  return at >= static_cast<float>(size) ? size : static_cast<int>(at);
-}
-
-/* The first pixel whose centre is at `edge` or after it. */
-int first_centre(float edge, int size) {
-  return pixel_edge(ceilf(edge - 0.5f), size);
-}
-
 /* The stored column (0 to 1) at `place` (0 to 1) across the film as shown. */
 float stored_at(const float* mesh, float place) {
   /* film_mesh's first four columns, two corners of three numbers each. */

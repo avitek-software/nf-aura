@@ -86,19 +86,13 @@ void lay(uint8_t* p, int count, const Tint& tint) {
   }
 }
 
-/* A place in pixels as a column or row between 0 and `size`. */
-int within(float at, int size) {
-  if (!(at > 0.0f)) return 0;
-  return at >= static_cast<float>(size) ? size : static_cast<int>(at);
-}
-
 void paint(const Canvas& canvas, const CardPlace& card, const Look& look) {
   /* Nothing shows further out than this; the glow is the chosen card's. */
   const float reach = look.framed * look.chosen > 0.0f ? kCardGlowReach : 1.0f;
-  const int left = within(floorf(card.x - look.half_w - reach), canvas.width);
-  const int right = within(ceilf(card.x + look.half_w + reach), canvas.width);
-  const int top = within(floorf(card.y - look.half_h - reach), canvas.height);
-  const int foot = within(ceilf(card.y + look.half_h + reach), canvas.height);
+  const int left = pixel_edge(floorf(card.x - look.half_w - reach), canvas.width);
+  const int right = pixel_edge(ceilf(card.x + look.half_w + reach), canvas.width);
+  const int top = pixel_edge(floorf(card.y - look.half_h - reach), canvas.height);
+  const int foot = pixel_edge(ceilf(card.y + look.half_h + reach), canvas.height);
   const float r = look.radius;
   for (int y = top; y < foot; ++y) {
     uint8_t* row = canvas.pixels + static_cast<size_t>(y) * static_cast<size_t>(canvas.width) * 4;
@@ -112,8 +106,8 @@ void paint(const Canvas& canvas, const CardPlace& card, const Look& look) {
     const float run = level ? look.half_w - r : look.half_w - (r > kLineReach ? r : kLineReach);
     int from = left, to = left;
     if (run > 0.0f) {
-      from = within(ceilf(card.x - run - 0.5f), canvas.width);
-      to = within(floorf(card.x + run - 0.5f) + 1.0f, canvas.width);
+      from = pixel_edge(ceilf(card.x - run - 0.5f), canvas.width);
+      to = pixel_edge(floorf(card.x + run - 0.5f) + 1.0f, canvas.width);
       from = clamp_int(from, left, right);
       to = clamp_int(to, from, right);
       lay(row + from * 4, to - from, tint_at(look, dark, level ? qy - r : -look.half_h - r));

@@ -11,6 +11,18 @@ namespace {
 
 const aura::Shade kRed = {255, 0, 0, 255};
 
+void a_place_becomes_a_pixel_of_the_canvas() {
+  check::current = __func__;
+  CHECK(aura::pixel_edge(3.9f, 8) == 3 && aura::pixel_edge(7.9f, 8) == 7);
+  CHECK(aura::pixel_edge(8.0f, 8) == 8 && aura::pixel_edge(1e30f, 8) == 8);
+  CHECK(aura::pixel_edge(-0.5f, 8) == 0 && aura::pixel_edge(-INFINITY, 8) == 0);
+  CHECK(aura::pixel_edge(INFINITY, 8) == 8 && aura::pixel_edge(NAN, 8) == 0);
+  /* Pixel 2's centre is 2.5: an edge there still has it, one past it not. */
+  CHECK(aura::first_centre(2.5f, 8) == 2 && aura::first_centre(2.51f, 8) == 3);
+  CHECK(aura::first_centre(-9.0f, 8) == 0 && aura::first_centre(7.6f, 8) == 8);
+  CHECK(aura::first_centre(NAN, 8) == 0);
+}
+
 void clearing_gives_every_pixel_the_colour() {
   check::current = __func__;
   Painted<3, 2> p(0);
@@ -121,6 +133,7 @@ void a_layer_goes_over_the_canvas_by_its_alpha() {
 }  // namespace
 
 void run_look_canvas_tests() {
+  a_place_becomes_a_pixel_of_the_canvas();
   clearing_gives_every_pixel_the_colour();
   a_picture_half_the_size_is_stretched_over_the_whole_canvas();
   a_rectangle_holds_the_pixels_whose_centres_it_holds();
