@@ -52,6 +52,12 @@ class Knob:
         self.send()
 
 
+def sdk_has_cpu_frames():
+    """Whether the SDK the app was built with can show a window without OpenGL."""
+    header = SDK_DIR / "include/nbt/app/video.hpp"
+    return header.exists() and "NBT_VIDEO_CPU_FRAMES" in header.read_text()
+
+
 def package_settings():
     """The settings release/package.args declares: key -> (default, choices)."""
     lines = (ROOT / "release/package.args").read_text().splitlines()
@@ -172,7 +178,7 @@ class UserLaunchTest(unittest.TestCase):
         self.x.wait(timeout=5)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def start(self, theme=None, caps="show,controller", settings_file=None, **settings):
+    def start(self, theme=None, caps="show,controller", settings_file=None, extra=None, **settings):
         env = {
             "NBT_LAUNCH": "user", "DISPLAY": self.display, "LIBGL_ALWAYS_SOFTWARE": "1",
             "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.tmp),
@@ -184,6 +190,7 @@ class UserLaunchTest(unittest.TestCase):
         env.update({"NBT_SETTING_" + k.upper(): v for k, v in settings.items()})
         if theme:
             env["NBT_THEME"] = theme
+        env.update(extra or {})
         app = App(env, pass_fds=(self.controller_app.fileno(),))
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         app.wait(rf"ready, 1280x480, caps {caps}")
@@ -421,6 +428,33 @@ class UserLaunchTest(unittest.TestCase):
                 self.assertEqual((moved, shown), (loops, loops), f"show_fps={show_fps}")  # a frame each loop
                 self.assertLessEqual(loops, 32)  # 33 ms a loop: thirty or so, never a busy loop
             self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    @unittest.skipUnless(sdk_has_cpu_frames(), "this SDK shows no window without OpenGL")
+    def test_without_opengl_the_cpu_draws_the_gallery_and_spectrum(self):
+        """The original NBT, whose GPU compiles no shader: the SDK's desktop
+        stand-in has no GL context, and logs a sum of each frame's pixels."""
+        def moving_frames():
+            app.drain()
+            return {app.wait(r"video: cpu frame \d+ 1280x480 sum ").split()[-1] for _ in range(8)}
+
+        app = self.start(extra={"NBT_VIDEO_CPU": "1", "NBT_VIDEO_CPU_LOG": "1"})
+        self.assertTrue(any("gl: none, the CPU draws" in line for line in app.seen), app.seen)
+        for film in ("fireplace", "waterfall"):  # not drawn by the CPU
+            self.assertTrue(any(f"{film}: withdrawn" in line for line in app.seen), app.seen)
+        knob = Knob(self.controller)
+        knob.turn(1)
+        app.wait(r"screen: list", timeout=3)
+        self.assertGreater(len(moving_frames()), 4)  # the chosen card plays
+        knob.turn(1)
+        knob.tap(PUSH)
+        app.wait(r"Fireplace: withdrawn", timeout=3)  # refused, and still on the list
+        knob.turn(-1)
+        knob.tap(PUSH)
+        app.wait(r"screen: scene Spectrum", timeout=3)
+        self.assertGreater(len(moving_frames()), 4)
+        knob.tap(BACK)
+        app.wait(r"screen: list", timeout=3)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_a_frame_rate_chosen_while_running_takes_effect(self):
         """NBT Manager rewrites the settings while the app runs."""
