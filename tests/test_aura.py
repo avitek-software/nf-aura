@@ -69,10 +69,11 @@ def package_settings():
     return found
 
 
-def xvfb():
+def xvfb(framebuffer_dir):
     r, w = os.pipe()
     proc = subprocess.Popen(
-        ["Xvfb", "-displayfd", str(w), "-screen", "0", "1280x480x24", "-nolisten", "tcp"],
+        ["Xvfb", "-displayfd", str(w), "-screen", "0", "1280x480x24", "-nolisten", "tcp",
+         "-fbdir", str(framebuffer_dir)],
         pass_fds=(w,), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     os.close(w)
     number = b""
@@ -84,6 +85,33 @@ def xvfb():
         number += chunk
     os.close(r)
     return proc, ":" + number.decode().strip()
+
+
+class Screen:
+    """What the X server shows now, from its framebuffer file (XWD: a header
+    of big-endian words, a colour table, then rows of B, G, R and a byte)."""
+
+    def __init__(self, framebuffer_dir):
+        data = (Path(framebuffer_dir) / "Xvfb_screen0").read_bytes()
+        header = struct.unpack(">25I", data[:100])
+        assert (header[4], header[5], header[11]) == (1280, 480, 32), header
+        self.pitch, start = header[12], header[0] + header[19] * 12
+        self.pixels = data[start:start + self.pitch * 480]
+
+    def part(self, x0, y0, x1, y1):
+        """The B, G and R bytes of a rectangle."""
+        rows = (self.pixels[y * self.pitch + x0 * 4:y * self.pitch + x1 * 4] for y in range(y0, y1))
+        data = bytearray(b"".join(rows))
+        del data[3::4]
+        return data
+
+    def furthest(self, other, *box):
+        """The largest difference of a channel in a rectangle, of 255."""
+        return max(abs(a - b) for a, b in zip(self.part(*box), other.part(*box)))
+
+    def mean(self):
+        data = self.part(0, 0, 1280, 480)
+        return [sum(data[i::3]) / (1280 * 480) for i in range(3)]
 
 
 class App:
@@ -168,7 +196,7 @@ class CheckLaunchTest(unittest.TestCase):
 class UserLaunchTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="nbt-aura-"))
-        self.x, self.display = xvfb()
+        self.x, self.display = xvfb(self.tmp)
         self.controller_app, self.controller = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
 
     def tearDown(self):
@@ -452,6 +480,52 @@ class UserLaunchTest(unittest.TestCase):
             knob.turn(1)
         self.assertFalse(any("withdrawn" in line for line in app.seen), app.seen[-20:])
         self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    @unittest.skipUnless(sdk_has_cpu_frames(), "this SDK shows no window without OpenGL")
+    def test_the_cpus_picture_is_the_gpus(self):
+        """Each screen drawn both ways, compared where nothing moves: the
+        words and buttons, the ground, the cards' frames, the films at rest.
+        A film that plays is compared by its mean colour."""
+        knob = Knob(self.controller)  # one for both: its sequence only goes up
+
+        def screens(cpu):
+            seen = {}
+            app = self.start(extra={"NBT_VIDEO_CPU": "1"} if cpu else {})
+            time.sleep(0.5)
+            seen["welcome"] = Screen(self.tmp)
+            knob.send()  # where the knob stands, for an app just started
+            knob.turn(1)
+            app.wait(r"screen: list", timeout=3)
+            if not cpu:
+                app.wait(r"waterfall: frames loaded", timeout=8)  # the last to load
+            time.sleep(1.0)  # the row is at rest
+            seen["list"] = Screen(self.tmp)
+            for scene in ("Spectrum", "Fireplace", "Waterfall"):
+                knob.tap(PUSH)
+                app.wait(rf"screen: scene {scene}", timeout=3)
+                time.sleep(1.0)
+                seen[scene] = Screen(self.tmp)
+                knob.tap(BACK)
+                app.wait(r"screen: list", timeout=3)
+                knob.turn(1)
+            self.assertEqual(app.stop(), 0, app.seen[-20:])
+            return seen
+
+        gpu, cpu = screens(cpu=False), screens(cpu=True)
+        self.assertGreater(max(gpu["welcome"].part(0, 0, 1280, 480)), 200)  # its words are there
+        still = {
+            "welcome": [(0, 0, 1280, 480)],
+            # All but the middle of the chosen card, where its bars play.
+            "list": [(0, 0, 1280, 90), (0, 90, 480, 480), (800, 90, 1280, 480), (480, 290, 800, 480)],
+            # Above the tallest bar, and beside the row of them.
+            "Spectrum": [(0, 0, 1280, 76), (0, 76, 60, 480), (1220, 76, 1280, 480)],
+        }
+        for screen, boxes in still.items():
+            for box in boxes:
+                self.assertLessEqual(gpu[screen].furthest(cpu[screen], *box), 4, f"{screen} {box}")
+        for film in ("Fireplace", "Waterfall"):
+            for a, b in zip(gpu[film].mean(), cpu[film].mean()):
+                self.assertLess(abs(a - b), 8, film)
 
     def test_a_frame_rate_chosen_while_running_takes_effect(self):
         """NBT Manager rewrites the settings while the app runs."""
