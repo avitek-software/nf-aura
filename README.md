@@ -143,9 +143,9 @@ Never commit a private key.
 | Folder | Holds | May use |
 | --- | --- | --- |
 | `src/core/` | what the app decides: the signal, the way through the screens, where the gallery's cards stand, films, quality, themes | the C and C++ libraries only |
-| `src/look/` | pictures computed once into pixels: the backdrop's light, the hue rail | `core/`, the C and C++ libraries |
-| `src/scenes/<scene>/` | a scene: its logic, and its drawing in files named `*_gl` | `core/`; OpenGL ES 2 and the SDK in `*_gl` files only |
-| `src/gl/` | OpenGL ES 2 shared by the screens: shaders, a textured quad, a photographic film, a gallery card's frame, the backdrop, LVGL's display | `core/`, `look/`, the SDK, LVGL |
+| `src/look/` | pictures as pixels: computed once (the backdrop's light, the hue rail), or painted each frame where a head unit has no OpenGL shaders (a canvas, a card, a film: the twins of `src/gl/`'s shaders) | `core/`, the C and C++ libraries |
+| `src/scenes/<scene>/` | a scene: its logic, and its drawing in files named `*_gl`, with OpenGL or on `look/`'s canvas | `core/`; OpenGL ES 2 and the SDK in `*_gl` files only |
+| `src/gl/` | OpenGL ES 2 shared by the screens: shaders, a textured quad, a photographic film, a gallery card's frame, the backdrop, LVGL's display (also blended onto `look/`'s canvas) | `core/`, `look/`, the SDK, LVGL |
 | `src/ui/` | the panels, in LVGL widgets | `core/`, `look/`, LVGL, the SDK |
 | `src/platform/` | the outside world behind small functions: frame timing, the controller, the scenes' sound, the saved colour | `core/`, the SDK |
 | `src/main.cpp` | the loop that puts them together | everything |
