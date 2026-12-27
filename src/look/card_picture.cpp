@@ -33,6 +33,13 @@ float smoothstep(float from, float to, float v) {
   return t * t * (3.0f - 2.0f * t);
 }
 
+/* The distance of a place from the edge of a box, negative inside: `qx` and
+ * `qy` are how far beyond the middle of a corner's circle it is each way. */
+float edge_distance(float qx, float qy, float radius) {
+  const float outer = qx > 0.0f && qy > 0.0f ? sqrtf(qx * qx + qy * qy) : (qx > qy ? qx : qy);
+  return outer - radius;
+}
+
 /* The shade under the name on a row `up` pixels above the card's middle: the
  * lower half, darkest at the foot. */
 float shade_at(const Look& look, float up) {
@@ -117,8 +124,7 @@ void paint(const Canvas& canvas, const CardPlace& card, const Look& look) {
         continue;
       }
       const float qx = fabsf(static_cast<float>(x) + 0.5f - card.x) - look.half_w + r;
-      const float outer = qx > 0.0f && qy > 0.0f ? sqrtf(qx * qx + qy * qy) : (qx > qy ? qx : qy);
-      lay(row + x * 4, 1, tint_at(look, dark, outer - r));
+      lay(row + x * 4, 1, tint_at(look, dark, edge_distance(qx, qy, r)));
     }
   }
 }
@@ -131,6 +137,12 @@ bool drawable(const CardPlace& card) {
 
 float card_radius(float height) {
   return height > 0.0f ? height * kRadiusShare : 0.0f;
+}
+
+float card_cover(const CardPlace& card, float dx, float dy) {
+  const float r = card_radius(card.h);
+  const float d = edge_distance(fabsf(dx) - card.w * 0.5f + r, fabsf(dy) - card.h * 0.5f + r, r);
+  return 1.0f - smoothstep(-kSoftEnd, kSoftEnd, d);
 }
 
 void card_ground(const Canvas& canvas, const CardPlace& card, uint32_t colour) {

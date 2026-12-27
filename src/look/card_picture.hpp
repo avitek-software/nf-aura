@@ -18,6 +18,9 @@ const float kCardGlowReach = 28.0f;
 /* The radius of a card's corners, for a card `height` pixels high: the same
  * share of every card, so a small card is the large one in small. */
 float card_radius(float height);
+/* How much of the pixel whose centre is `dx`, `dy` from the card's middle the
+ * card's shape covers, 0 to 1: its edge is soft, a pixel and a half wide. */
+float card_cover(const CardPlace& card, float dx, float dy);
 
 /* The card's shape filled with `colour` (0xRRGGBB), before its content. */
 void card_ground(const Canvas& canvas, const CardPlace& card, uint32_t colour);
