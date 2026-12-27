@@ -5,7 +5,7 @@
 
 <h1 align="center">Aura</h1>
 
-<p align="center">Calm animated scenes for the iDrive screen of a BMW with NBT Evo.</p>
+<p align="center">Calm animated scenes for the iDrive screen of a BMW with NBT Evo, and in beta with NBT.</p>
 
 > **Warning: installing or modifying this software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided AS IS; use at your own risk, subject to applicable law.** [Read the risk and liability disclaimer](DISCLAIMER.md).
 
@@ -44,9 +44,20 @@ From the NBT Manager app on your phone: **Apps**, then **Aura**, then approve
 the install on the car's screen. The package is built from this repository's
 source and signed by NBTFoundry.
 
-Requirements: a BMW with **NBT Evo** (iDrive 6) and **NBT Manager**
-installed. Aura's first versions run on a G30 with `NBTevo_Y21432J` and NBT
-Manager 0.37.1.
+Requirements: **NBT Manager** installed, on one of these head units:
+
+| Head unit | State | Drawn by |
+| --- | --- | --- |
+| **NBT Evo** (iDrive 6) | Aura's first versions run on a G30 with `NBTevo_Y21432J` and NBT Manager 0.37.1 | the GPU |
+| **NBT**, the one before it | **beta, from Aura 0.4.0: tested on a desktop only, not in a car yet** | the CPU: this unit's GPU cannot run Aura's shaders |
+
+NBT Manager's own support of the NBT is
+[in beta too](https://github.com/NBTFoundry/manager/blob/main/docs/original-nbt.md).
+All three scenes are there. How smoothly they move on the NBT is not known
+yet; when frames run late, Aura lowers its quality by itself. If you try it,
+please [tell us how it goes](https://github.com/avitek-software/nf-aura/issues):
+your car, NBT Manager's version, and the number **Show FPS** gives in each
+scene.
 
 If you installed a build signed with your own developer key, uninstall it
 before installing from the catalogue: NBT Manager takes an update only from
@@ -117,6 +128,16 @@ For the head unit, with the NBT toolchain (`make -C ../sdk toolchain` once):
 ```sh
 make -j"$(nproc)" module                              # build/nbt-aura.so
 make vm-test                                          # in the SDK's VM
+```
+
+The NBT (x86) needs an SDK checkout from v0.24.0 on, with its toolchain, and a
+build folder of its own. The same SDK shows on the desktop what the NBT will
+draw: `NBT_VIDEO_CPU=1` opens a window without OpenGL.
+
+```sh
+make -j"$(nproc)" NBT_SDK_DIR=../sdk-x86 BUILD_DIR=build/x86 QNX_CPU=x86 module
+make -j"$(nproc)" NBT_SDK_DIR=../sdk-x86 BUILD_DIR=build/nbt-sim host
+NBT_VIDEO_CPU=1 ./build/nbt-sim/nbt-aura-host
 ```
 
 Aura is a `module`: NBT Manager's `nbt-runner` loads it. The `Makefile` can
